@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'private' / 'data' / 'data.json'
 
 REQUIRED = ['reg','act','dep','fd','depAmt','wd','wdN','bet','betN','ggr','bonus','fdAmt','oldN','oldAct','fdBonus','fdBet','comm','fdGGRr','oldGGRr','fdCost']
-OPTIONAL = ['okRate','ltv7','ltv14','ltv30']            # shown only when present (ltv7/14 shown in 首充成本与LTV chart)
+OPTIONAL = ['okRate','ltv7','ltv14','ltv30','bonusCredit','redeem']            # shown only when present (ltv7/14 shown in 首充成本与LTV chart)
 RET_KEYS = ['l2','d2','l3','d3','l7','d7','l30','d30']
 VIP_LEVELS = [str(i) for i in range(1, 13)]
 
@@ -28,6 +28,7 @@ def load():
 def save(d):
     d['days'].sort(key=lambda r: r['date'])
     d['meta']['updated_at'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    d['meta']['data_through'] = d['days'][-1]['date']   # 页面显示的“数据更新至”
     DATA.write_text(json.dumps(d, ensure_ascii=False, separators=(',', ':')), 'utf-8')
 
 def num(v):

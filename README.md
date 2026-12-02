@@ -10,10 +10,25 @@ tools/build.py        加密生成 index.html（需要环境变量 DASHBOARD_PAS
 tools/add_day.py      把某天的基础字段写入 private/data/data.json（校验后才落盘）
 tools/publish.sh      一键：校验 → 加密 → 泄露检查 → commit → push（幂等）
 tools/restore.py      盒子重置后，用密码从 index.html 还原 private/
+tools/raw_to_days.py  后台导出的 17 份 CSV → 校验 → upsert 进 data.json（含留存/复充/LTV 回填、区间快照、新彩金类型）
+tools/daily_update.sh 每日一键：检查文件齐全 → 校验 → 备份 → 更新数据 → publish.sh（提交信息 `data <最新日期>`）
+tools/window.py       打印/写入当天的导出窗口 manifest.json（墨西哥时间最近 31 天，到昨天）
+tools/compare_data.py 比较两份 data.json（null 与缺省视为相同）
+tools/leak_check.sh   提交前泄露检查（明文数据 / 密码 / token / 后台地址 / 私有文件）
 private/ (gitignored) data/data.json（明文数据）、app/（页面源码）、salt.b64
 ```
 
-## 每日更新流程
+## 每日自动更新（从后台 CSV）
+本机私有手册 `private/EXPORT_RUNBOOK.md` 说明如何在后台导出 17 份 CSV（窗口 = 墨西哥时间最近 31 天到昨天，每天刷新窗口内全部日期，所以留存/复充/LTV 会自动回填）。
+```bash
+python3 tools/window.py --out /workspace/dash-raw/<昨天>        # 写 manifest.json
+# ……导出并放入该目录……
+bash tools/daily_update.sh /workspace/dash-raw/<昨天> [--no-snapshot]   # DRY_RUN=1 只校验
+```
+任何 CSV 缺失、日期不全、币种/日期范围对不上（01/02/14/彩金明细逐日对账、13 与明细对账）都会非 0 退出，不改数据、不发布。
+需要 pandas。`meta.data_through` = 最新日期，页面显示“数据更新至”该日期（`meta.updated_at` 是写入时间）。
+
+## 每日更新流程（手工 JSON/CSV）
 ```bash
 export DASHBOARD_PASSWORD=...   # 不要写进任何文件
 export GH_TOKEN=...             # 推送用
@@ -24,8 +39,8 @@ bash tools/publish.sh "data 2026-12-02"
 当天数据写入后，之前日期的**留存 / 复充 / LTV 回填**也走同一个入口（只给要补的键，值为 null 的键不会覆盖已有数据）。
 
 ## 数据结构 `private/data/data.json`
-顶层：`meta`（title/currency/timezone/updated_at）、`game_cats`（游戏分类顺序）、`bonus_types`（彩金类型目录 `{name,cat}`）、`bonus_cat_order`、
-`snapshot`（区间级数据，见下）、`zero`（彩金赠送/彩金兑入，目前恒为 0）、`days`（**每天一行**，按日期升序）。
+顶层：`meta`（title/currency/timezone/updated_at/data_through）、`game_cats`（游戏分类顺序）、`bonus_types`（彩金类型目录 `{name,cat}`）、`bonus_cat_order`、
+`snapshot`（区间级数据，见下）、`days`（**每天一行**，按日期升序）。
 
 `days[]` 每行字段（日期按墨西哥时间，金额 MXN）：
 
@@ -56,6 +71,7 @@ bash tools/publish.sh "data 2026-12-02"
 | ret.depositors | `{l2..d30}` 充值会员队列（队列人数 = dep） | 回填 | 留存报表 |
 | ltv7 / ltv14 / ltv30 | 首充 LTV，未成熟为 null | 回填 | 首充成本报表 |
 | okRate | 支付成功率（%，目前页面不展示，保留） | 可选 | 支付报表 |
+| bonusCredit / redeem | 当日彩金赠送金额 / 彩金兑入金额（活动面板 KPI，目前恒为 0） | 可选 | 彩金日报 |
 | game.<分类>.{bet,ggr} | 6 个游戏分类每日投注/输赢（分类名必须与 `game_cats` 一致） | ✔ | 游戏报表 |
 | vip.<1..12>.{act,bet,dep} | VIP1–12 每日活跃人数/投注/充值 | ✔ | VIP报表 |
 | bonus_by_type.<彩金类型>.{amt,n} | 各彩金类型当日赠送金额 / 人次（当天没发放可省略，视为 0） | ✔ | 活动赠送报表 |
