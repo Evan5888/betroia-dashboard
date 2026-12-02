@@ -1,0 +1,5 @@
+# plaintext lives ONLY here; never committed
+private/
+*.plain.*
+node_modules/
+__pycache__/

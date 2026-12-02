@@ -1,0 +1,87 @@
+# Betroia 运营与活动数据面板
+
+访问需要密码。仓库里**只有密文**：`index.html` = 解锁页面 + AES-256-GCM 密文（PBKDF2-SHA256 · 1,000,000 次 · 随机盐 / 每次随机 IV）。
+页面、样式、脚本、全部数据都在密文里，浏览器用 WebCrypto 本地解密，密码不会上传。明文数据只保存在本机被 git 忽略的 `private/` 目录。
+
+```
+index.html            公开：解锁页 + 密文（每次发布重新生成）
+assets/               echarts.min.js（开源库）、logo.png
+tools/build.py        加密生成 index.html（需要环境变量 DASHBOARD_PASSWORD）
+tools/add_day.py      把某天的基础字段写入 private/data/data.json（校验后才落盘）
+tools/publish.sh      一键：校验 → 加密 → 泄露检查 → commit → push（幂等）
+tools/restore.py      盒子重置后，用密码从 index.html 还原 private/
+private/ (gitignored) data/data.json（明文数据）、app/（页面源码）、salt.b64
+```
+
+## 每日更新流程
+```bash
+export DASHBOARD_PASSWORD=...   # 不要写进任何文件
+export GH_TOKEN=...             # 推送用
+python3 tools/add_day.py day.json      # 或 day.csv
+bash tools/publish.sh "data 2026-12-02"
+```
+`publish.sh` 在数据没变时不提交；提交前会检查暂存区里没有明文数据/密码。
+当天数据写入后，之前日期的**留存 / 复充 / LTV 回填**也走同一个入口（只给要补的键，值为 null 的键不会覆盖已有数据）。
+
+## 数据结构 `private/data/data.json`
+顶层：`meta`（title/currency/timezone/updated_at）、`game_cats`（游戏分类顺序）、`bonus_types`（彩金类型目录 `{name,cat}`）、`bonus_cat_order`、
+`snapshot`（区间级数据，见下）、`zero`（彩金赠送/彩金兑入，目前恒为 0）、`days`（**每天一行**，按日期升序）。
+
+`days[]` 每行字段（日期按墨西哥时间，金额 MXN）：
+
+| 键 | 含义 | 必填 | 推测来源（按字段名推断，未对照后台核实） |
+|---|---|---|---|
+| date | YYYY-MM-DD | ✔ | |
+| reg | 注册人数 | ✔ | 运营日报 |
+| act | 活跃人数 | ✔ | 运营日报 |
+| dep | 充值人数 | ✔ | 运营日报 |
+| fd | 首充人数 | ✔ | 运营日报 |
+| depAmt | 充值金额 | ✔ | 运营日报 |
+| wd / wdN | 提现金额 / 提现人数 | ✔ | 运营日报 |
+| bet / betN | 投注金额 / 投注人数 | ✔ | 运营日报 |
+| ggr | 公司输赢（GGR） | ✔ | 运营日报 |
+| bonus | 总赠送金额 | ✔ | 运营日报 / 赠送汇总 |
+| fdAmt | 首充金额 | ✔ | 首充报表 |
+| fdBonus | 首充赠送金额 | ✔ | 首充报表 |
+| fdBet | 首充用户投注金额 | ✔ | 首充报表 |
+| fdGGRr | 首充用户盈亏率（%，后台给出的 2 位小数值） | ✔ | 首充报表 |
+| oldN | 老用户充值人数 | ✔ | 老用户报表 |
+| oldAct | 老用户活跃人数 | ✔ | 老用户报表 |
+| oldGGRr | 老用户盈亏率（%，后台给出，截断 2 位） | ✔ | 老用户报表 |
+| comm | 佣金赠送（代理佣金，不等于任何彩金类型之和） | ✔ | 代理报表 |
+| fdCost | 首充成本 | ✔ | 渠道/首充成本报表 |
+| fdRe | 首充 1–7 日复充率（%）数组 `[d1..d7]`，未成熟为 null | 回填 | 首充复充报表 |
+| ret.register | `{n,l2,d2,l3,d3,l7,d7,l30,d30}` 注册会员队列：n=队列人数，lX/dX=第X日登录/充值留存人数 | 回填 | 留存报表 |
+| ret.firstdeposit | `{l2..d30}` 首充会员队列（队列人数 = fd，次日充值留存 d2 同时用作"首充次日复充"分子） | 回填 | 留存报表 |
+| ret.depositors | `{l2..d30}` 充值会员队列（队列人数 = dep） | 回填 | 留存报表 |
+| ltv7 / ltv14 / ltv30 | 首充 LTV，未成熟为 null | 回填 | 首充成本报表 |
+| okRate | 支付成功率（%，目前页面不展示，保留） | 可选 | 支付报表 |
+| game.<分类>.{bet,ggr} | 6 个游戏分类每日投注/输赢（分类名必须与 `game_cats` 一致） | ✔ | 游戏报表 |
+| vip.<1..12>.{act,bet,dep} | VIP1–12 每日活跃人数/投注/充值 | ✔ | VIP报表 |
+| bonus_by_type.<彩金类型>.{amt,n} | 各彩金类型当日赠送金额 / 人次（当天没发放可省略，视为 0） | ✔ | 活动赠送报表 |
+
+出现新的彩金类型时，在该行加 `"new_bonus_types": {"类型名": "分类"}`（分类取 `bonus_cat_order` 里的值，如 `首充/新人`、`亏损返现`…）。
+CSV 输入用点号列名：`depAmt`、`ret.register.l2`、`fdRe.1`…`fdRe.7`、`game.老虎机-Slots Games.bet`、`vip.3.dep`、`bonus_by_type.竞标赛奖励.amt`。
+
+### 区间级数据 `snapshot`（不是按天的）
+`{from,to,uniq_total,uniq:{彩金类型:去重人数},cohort_rows:[{name,vals[8],computed}]}`，对应"去重赠送人数/人均赠送"（只在所选区间 = snapshot 区间时显示）和"分群留存对比"表。
+其中注册/首充/充值会员 3 行由页面按每日队列数据**加权计算**（`computed:true`），一级首充 / 非一级首充 / 登录会员 / 投注会员 4 行是后台直接给出的区间值。
+需要刷新时：`python3 tools/add_day.py --snapshot snap.json`。
+
+## 指标公式（均在页面里由基础字段计算，区间合计 = 先求和再相除）
+- 充提差 = depAmt − wd；充提差比 = 充提差 / depAmt
+- 投充比 = bet / depAmt；盈亏率 = ggr / bet；NGR = ggr − bonus
+- 赠送充值比 = bonus / depAmt；赠送占GGR比 = bonus / ggr
+- 注转充 = fd / reg；付费率 = dep / act；ARPPU = depAmt / dep
+- 首充ARPPU = fdAmt / fd；首充赠送充值比 = fdBonus / depAmt
+- 老用户充值金额 = depAmt − fdAmt；老用户ARPPU = (depAmt − fdAmt) / oldN；老用户赠送充值比 = (bonus − fdBonus) / (depAmt − fdAmt)
+- 首充盈亏率：单日 = fdGGRr；合计 = Σ(fdGGRr/100 × fdBet) / Σ fdBet。老用户盈亏率：合计 = Σ(ggr − fdGGRr/100×fdBet) / Σ(bet − fdBet)
+- 首充当日/7日复充率 = fdRe[0] / fdRe[6]（合计按 fd 加权）；首充次日复充率 = ret.firstdeposit.d2 / fd
+- 留存 = 对应队列的 lX 或 dX / 队列人数（合计只统计已成熟的天）
+- 游戏分类盈亏率 = game.ggr / game.bet；VIP / 分类占比 = 部分 / 区间合计
+- 赠送人次 = Σ bonus_by_type.n；分类赠送 = 该分类下各类型 amt 之和；本金赠送 = bonus − comm；次均赠送 = bonus / 赠送人次
+- 周期对比：上一等长周期（不足时用后半段对前半段）。金额类显示涨跌 %，**比率类显示两个比率直接相减的差，单位 %**（不写 pp）。
+
+## 与原面板的差异
+- 周汇总只显示与所选区间有重叠的周（原版始终显示 5 周）；"30日"= 最近 30 天（数据超过 30 天后与"全部"不同，可用自定义）。
+- 新增：顶部品牌栏与"数据更新至"、分组 KPI、分段导航、移动端布局、🔒 锁定按钮。其余数字与图表数据与原面板逐项一致。
