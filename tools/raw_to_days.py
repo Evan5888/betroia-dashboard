@@ -449,9 +449,10 @@ def main():
                 rec['id'] = str(name_to_id[t])
             d['bonus_types'].append(rec); names.add(t)
             if d['days']: warn(f'新增彩金类型: {t} → 分类「{cat}」{"（兜底分类，请人工确认）" if cat == "人工/其他" else ""}')
-    for r in d['days']:                                    # 旧日期补齐新游戏分类
-        for c in known_g:
-            r.setdefault('game', {}).setdefault(c, {'bet': 0, 'ggr': 0})
+    for r in d['days']:                                    # 只给已有游戏数据的完整日补齐新分类；开盘历史日保持无 game/vip
+        if r.get('game'):
+            for c in known_g:
+                r['game'].setdefault(c, {'bet': 0, 'ggr': 0})
     by_date = {r['date']: r for r in d['days']}
     for row in rows:
         row['game'] = {c: row['game'].get(c, {'bet': 0, 'ggr': 0}) for c in known_g}
