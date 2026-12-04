@@ -175,7 +175,7 @@ def main():
     pr('首个充值日', first_dep, '首个赠送日', first_bon)
     pr('15 无明细的日期（按 0 处理）', sorted(set(DATES) - set(bx['日期'].unique())))
 
-    # types to keep — names are verbatim 彩金类型.名称; same ID uses the latest backend name
+    # types to keep — storage keys are 彩金类型.名称; same ID uses the latest ledger name
     if '账变类型-彩金' in bx.columns:
         keep = bx[bx['账变类型-彩金'].isin(KEEP_CATS)].copy()
     else:

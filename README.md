@@ -39,7 +39,7 @@ bash tools/publish.sh "data 2026-12-02"
 当天数据写入后，之前日期的**留存 / 复充 / LTV 回填**也走同一个入口（只给要补的键，值为 null 的键不会覆盖已有数据）。
 
 ## 数据结构 `private/data/data.json`
-顶层：`meta`（title/currency/timezone/updated_at/data_through）、`game_cats`（游戏分类顺序）、`bonus_types`（彩金类型目录 `{name,cat}`）、`bonus_cat_order`、
+顶层：`meta`（title/currency/timezone/updated_at/data_through）、`game_cats`（游戏分类顺序）、`bonus_types`（彩金类型目录 `{name,cat,id,display,source,cfg_order}`；`name` 为账变名，`display` 为配置后台活动名）、`bonus_cat_order`、
 `snapshot`（区间级数据，见下）、`days`（**每天一行**，按日期升序）。
 
 `days[]` 每行字段（日期按墨西哥时间，金额 MXN）：

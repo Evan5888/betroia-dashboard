@@ -46,8 +46,9 @@ def categorize(name):
         if re.search(pat, name, re.I): return cat
     return '人工/其他'
 OVERRIDE = {'亏损返现': 'VIP权益'}      # 周一结算的“亏损返现”(ID 67) 按 VIP 周亏损返利归入 VIP权益
-# 活动命名必须与后台导出的「彩金类型.名称」逐字一致，禁止改写、缩写、翻译或套用活动站名称。
-# 同一 彩金类型.ID 若在不同日期出现不同名称，一律采用最新日期上的后台名称。
+# 数据键仍用导出的「彩金类型.名称」（同一 ID 取最新日期上的账变名）。
+# 展示名与排序由 activity_names.py 按配置后台活动名（经账变 ID 映射）写入 display/source/cfg_order：
+# 配置后台活动在前，仅账变类型（如存送优惠、道具、后台赠送）在后。
 KEEP_BONUS_CATS = {'赠送类', '佣金类'}
 
 def latest_type_names(bx):
@@ -346,7 +347,7 @@ def build(X, dmap, snap_from, snap_to):
     for L in levels:
         s = v[v['VIP等级'] == L].set_index('日期').reindex(DATES)
         V[int(L)] = (arr(s['活跃人数'].fillna(0), 0), arr(s['投注金额'].fillna(0)), arr(s['充值金额'].fillna(0)))
-    # bonus types — names are 彩金类型.名称 verbatim; same ID with multiple names uses the latest
+    # bonus types — storage keys are 彩金类型.名称; display names applied later via activity_names
     latest, aliases = latest_type_names(bx)
     for i, ns in aliases:
         warn(f'彩金类型.ID {i} 在本窗口出现多个名称 {ns}，已采用最新后台名称「{latest[i]}」')

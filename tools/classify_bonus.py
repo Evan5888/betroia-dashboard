@@ -9,7 +9,8 @@ Source of truth, in order:
   4. Types with no site match: infer from payout dates (ongoing → long;
      short burst then silence → ended). Marked life_uncertain=True.
 
-Does not rename types. Names stay the backend 彩金类型.名称.
+Storage keys stay as 彩金类型.名称. Display names and sort order are applied
+by activity_names.py (config-backend activity name via ledger ID).
 
   python3 tools/classify_bonus.py            # write private/data/data.json
   python3 tools/classify_bonus.py --dry-run  # print only
@@ -182,6 +183,8 @@ def classify_types(d, site, site_path):
 def apply(d):
     site, path = load_site()
     results = classify_types(d, site, path)
+    import activity_names
+    activity_names.annotate(d, site, path)
     return results, path
 
 
