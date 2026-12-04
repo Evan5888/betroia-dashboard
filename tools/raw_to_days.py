@@ -422,7 +422,7 @@ def main():
     # ---- upsert
     if add_day.DATA.exists(): d = add_day.load()
     else:
-        d = {'meta': {'title': '运营活动看板', 'currency': 'MXN', 'timezone': '墨西哥时间', 'fx_usd_mxn': 17.42, 'opened_on': '2026-06-26'}, 'game_cats': [], 'bonus_types': [],
+        d = {'meta': {'title': 'Betroia运营看板', 'currency': 'MXN', 'timezone': '墨西哥时间', 'fx_usd_mxn': 17.42, 'opened_on': '2026-06-26'}, 'game_cats': [], 'bonus_types': [],
              'bonus_cat_order': list(CAT_ORDER), 'snapshot': {}, 'days': []}
     if d['days'] and not ('--allow-gap' in a):
         last = datetime.date.fromisoformat(d['days'][-1]['date'])
