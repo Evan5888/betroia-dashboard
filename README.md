@@ -25,7 +25,7 @@ python3 tools/window.py --out /workspace/dash-raw/<昨天>        # 写 manifest
 # ……导出并放入该目录……
 bash tools/daily_update.sh /workspace/dash-raw/<昨天> [--no-snapshot]   # DRY_RUN=1 只校验
 ```
-任何 CSV 缺失、日期不全、币种/日期范围对不上（01/02/14/彩金明细逐日对账、13 与明细对账）都会非 0 退出，不改数据、不发布。
+任何 CSV 缺失、日期不全、币种/日期范围对不上（01/02/14/彩金明细逐日对账、13 与明细对账）都会非 0 退出，不改数据、不发布。默认严格对账；仅当需要忽略「最后一天平台报表(01) 总赠送金额相对 14/16 的微小同步延迟」时，才加 `--allow-bonus-mismatch` 或环境变量 `ALLOW_BONUS_MISMATCH=1`（14 与 16 仍必须一致，更早日期或超过 50 MXN / 0.01% 的差额仍会失败）。
 需要 pandas。`meta.data_through` = 最新日期，页面显示“数据更新至”该日期（`meta.updated_at` 是写入时间）。
 
 ## 每日更新流程（手工 JSON/CSV）

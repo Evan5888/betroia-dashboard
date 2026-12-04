@@ -2,6 +2,7 @@
 # Daily job: <raw_dir with the exported CSVs> -> validate -> upsert data -> encrypt -> push.
 #   bash tools/daily_update.sh /workspace/dash-raw/2026-12-02 [--no-snapshot]
 #   DRY_RUN=1 bash tools/daily_update.sh <dir>        # validate only, change nothing
+#   ALLOW_BONUS_MISMATCH=1 (or --allow-bonus-mismatch): allow only a tiny 01 vs 14/16 lag on the latest day
 # Needs env: DASHBOARD_PASSWORD, GH_TOKEN. Exits non-zero (and publishes nothing) if a CSV is missing or any check fails.
 set -euo pipefail
 cd "$(dirname "$0")/.."

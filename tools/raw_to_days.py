@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn a folder of the 17 data-backend CSV exports into rows of private/data/data.json.
 
-  python3 tools/raw_to_days.py <raw_dir> [--data PATH] [--dry-run] [--allow-today] [--allow-gap] [--no-snapshot] [--no-snapshot]
+  python3 tools/raw_to_days.py <raw_dir> [--data PATH] [--dry-run] [--allow-today] [--allow-gap] [--no-snapshot] [--allow-bonus-mismatch]
 
 Expected files in <raw_dir> (see private/EXPORT_RUNBOOK.md):
   01_platform_report_MXN.csv             06..12_retention_dapan_<cohort>.csv   (register, firstdeposit, depositors,
@@ -16,6 +16,9 @@ Rows for the window are upserted (existing dates are refreshed, so retention / �
 last run are back-filled); dates outside the window are untouched. Parsing, rounding and maturity rules are the
 same as the original build_dashboard.py, so the result is identical for the same CSVs.
 Nothing is written unless every check passes.
+--allow-bonus-mismatch (or env ALLOW_BONUS_MISMATCH=1) is off by default; when set, only a tiny
+platform-report (01) vs 14/16 总赠送金额 lag on the latest day is downgraded to a warning
+(14 vs 16 must still agree; earlier days and diffs above 50 MXN or 0.01% still fail).
 """
 import sys, os, re, json, glob, datetime
 from pathlib import Path
@@ -30,6 +33,7 @@ RET_KEYS = ['register','firstdeposit','depositors','tier1_firstdeposit','non_tie
 RS_LABEL = [('register','注册会员'),('firstdeposit','首充会员'),('tier1_firstdeposit','一级首充会员'),('non_tier1_firstdeposit','非一级首充会员'),('depositors','充值会员'),('login','登录会员'),('bet','投注会员')]
 errors, warns = [], []
 NO_SNAP = False      # --no-snapshot: skip 09..13, keep the existing period snapshot untouched
+ALLOW_BONUS_MISMATCH = False  # --allow-bonus-mismatch / ALLOW_BONUS_MISMATCH=1: latest-day tiny 01 vs 14/16 lag only
 def err(m): errors.append(m)
 def warn(m): warns.append(m)
 
@@ -216,7 +220,14 @@ def build(X, dmap, snap_from, snap_to):
     s_det = bx.groupby('日期')['总赠送金额'].sum().reindex(DATES)
     for i, d in enumerate(DATES):
         a, b, c = s_det[d], bd.set_index('日期').loc[d, '总赠送金额'], p.loc[i, '总赠送金额']
-        if abs(a - b) > 1 or abs(b - c) > 1: err(f'[彩金对账] {d}: 明细={a:,.3f} 彩金日报={b:,.3f} 平台={c:,.3f}')
+        if abs(a - b) > 1 or abs(b - c) > 1:
+            # Opt-in only: tiny 01 vs 14/16 lag on the latest day (backend sync). All other mismatches still fail.
+            lag = max(abs(b - c), abs(a - c))
+            cap = max(50.0, abs(float(b)) * 1e-4)  # 50 MXN or 0.01%
+            if ALLOW_BONUS_MISMATCH and d == DATES[-1] and abs(a - b) <= 1 and lag <= cap:
+                warn(f'[彩金对账] {d}: 明细={a:,.3f} 彩金日报={b:,.3f} 平台={c:,.3f}（已用 --allow-bonus-mismatch 忽略平台报表同步延迟）')
+            else:
+                err(f'[彩金对账] {d}: 明细={a:,.3f} 彩金日报={b:,.3f} 平台={c:,.3f}')
     fdi = fd.set_index('日期').reindex(DATES); moi = mo.set_index('日期').reindex(DATES); bdi = bd.set_index('日期').reindex(DATES); ri = r.set_index('日期').reindex(DATES)
     fdmat = lambda k: [None if not mature(d, k) else (None if pd.isna(x) else round(float(x) * 100, 2)) for d, x in zip(DATES, fdi[f'首充复充率{k}日'])]
     P = {'reg': arr(p['注册人数'],0), 'act': arr(p['活跃人数'],0), 'dep': arr(p['充值人数'],0), 'fd': arr(p['首充人数'],0), 'depAmt': arr(p['充值金额']),
@@ -282,8 +293,9 @@ def build(X, dmap, snap_from, snap_to):
 def main():
     a = sys.argv[1:]
     if not a or a[0].startswith('-'): sys.exit(__doc__)
-    global NO_SNAP
+    global NO_SNAP, ALLOW_BONUS_MISMATCH
     raw_dir = a[0]; dry = '--dry-run' in a; NO_SNAP = '--no-snapshot' in a
+    ALLOW_BONUS_MISMATCH = '--allow-bonus-mismatch' in a or os.environ.get('ALLOW_BONUS_MISMATCH', '').lower() in ('1', 'true', 'yes')
     if '--data' in a: add_day.DATA = Path(a[a.index('--data') + 1])
     if not os.path.isdir(raw_dir): sys.exit(f'ERROR: {raw_dir} 不是目录')
     X = load_all(raw_dir)
