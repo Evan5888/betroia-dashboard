@@ -16,7 +16,7 @@ NOSNAP=0; for a in "${EXTRA[@]:-}"; do [ "$a" = "--no-snapshot" ] && NOSNAP=1; d
 # 1) every required export must be present (clear message, nothing is touched)
 PATTERNS=("01_platform_report_MXN.csv" "02_recharge_report_MXN.csv" "03_daily_first_deposit_MXN.csv" "04_vip_report_MXN.csv" "05_daily_market_overview_MXN.csv"
   "06_retention_dapan_register.csv" "07_retention_dapan_firstdeposit.csv" "08_retention_dapan_depositors.csv"
-  "14_bonus_report_daily_MXN.csv" "1[56]_bonus_detail_by_type_daily_MXN*.csv" "17_daily_game_category_MXN.csv")
+  "14_bonus_report_daily_MXN*.csv" "1[56]_bonus_detail_by_type_daily_MXN*.csv" "17_daily_game_category_MXN.csv")
 if [ "$NOSNAP" = 0 ]; then
   PATTERNS+=("09_retention_dapan_tier1_firstdeposit.csv" "10_retention_dapan_non_tier1_firstdeposit.csv" "11_retention_dapan_login.csv" "12_retention_dapan_bet.csv" "13_bonus_report_total_by_type_MXN.csv")
 fi
@@ -31,7 +31,8 @@ fi
 python3 tools/raw_to_days.py "$RAW" --dry-run "${EXTRA[@]:-}" || { echo "ERROR: validation failed — nothing was changed or published." >&2; exit 4; }
 [ "${DRY_RUN:-0}" = 1 ] && { echo "DRY_RUN: validation passed, stopping."; exit 0; }
 
-# 3) back up the plaintext data, upsert, publish
+# 3) back up the plaintext data, upsert (only the export window is refreshed;
+#    days already stored outside the window — including history from 开盘日 2026-06-26 — are kept), publish
 mkdir -p private/data/backup
 cp private/data/data.json "private/data/backup/data.$(date -u +%Y%m%dT%H%M%SZ).json" 2>/dev/null || true
 ls -1t private/data/backup/data.*.json 2>/dev/null | tail -n +15 | xargs -r rm -f

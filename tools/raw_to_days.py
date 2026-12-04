@@ -45,6 +45,67 @@ def categorize(name):
         if re.search(pat, name, re.I): return cat
     return '人工/其他'
 OVERRIDE = {'亏损返现': 'VIP权益'}      # 周一结算的“亏损返现”(ID 67) 按 VIP 周亏损返利归入 VIP权益
+# 活动命名必须与后台导出的「彩金类型.名称」逐字一致，禁止改写、缩写、翻译或套用活动站名称。
+# 同一 彩金类型.ID 若在不同日期出现不同名称，一律采用最新日期上的后台名称。
+KEEP_BONUS_CATS = {'赠送类', '佣金类'}
+
+def latest_type_names(bx):
+    """Latest verbatim 彩金类型.名称 per 彩金类型.ID from a 13/15/16 dataframe.
+    Returns (id_to_name, aliases) where aliases lists IDs that had more than one name."""
+    if bx is None or bx.empty or '彩金类型.ID' not in bx.columns or '彩金类型.名称' not in bx.columns:
+        return {}, []
+    w = bx.copy()
+    if '日期' in w.columns:
+        w = w[~w['日期'].astype(str).isin(TOTAL_LABELS)]
+    w['彩金类型.ID'] = w['彩金类型.ID'].astype(str).str.strip()
+    w['彩金类型.名称'] = w['彩金类型.名称'].astype(str).str.strip()
+    w = w[~w['彩金类型.ID'].isin(TOTAL_LABELS | {'', 'nan', '-', 'None'})]
+    w = w[~w['彩金类型.名称'].isin(TOTAL_LABELS | {'', 'nan', '-', 'None'})]
+    aliases = []
+    for i, ns in w.groupby('彩金类型.ID')['彩金类型.名称'].agg(lambda s: sorted(set(s))).items():
+        if len(ns) > 1:
+            aliases.append((str(i), ns))
+    if '日期' in w.columns:
+        w = w.sort_values('日期')
+    latest = w.groupby('彩金类型.ID')['彩金类型.名称'].last().to_dict()
+    return {str(i): n for i, n in latest.items()}, aliases
+
+def apply_backend_type_names(d, id_to_name):
+    """Attach 彩金类型.ID to bonus_types and rename catalog / daily keys / snapshot.uniq
+    to the latest backend name. Returns list of (id, old, new)."""
+    if not id_to_name:
+        return []
+    changes = []
+    name_to_id = {n: i for i, n in id_to_name.items()}
+    for t in d.get('bonus_types') or []:
+        if t.get('id') in (None, ''):
+            if t['name'] in name_to_id:
+                t['id'] = str(name_to_id[t['name']])
+            else:
+                warn(f'彩金类型「{t["name"]}」在后台导出中找不到对应 彩金类型.ID，名称保持不变')
+                continue
+        else:
+            t['id'] = str(t['id']).strip()
+        i = t['id']
+        if i not in id_to_name or t['name'] == id_to_name[i]:
+            continue
+        old, new = t['name'], id_to_name[i]
+        changes.append((i, old, new))
+        t['name'] = new
+        for row in d.get('days') or []:
+            bt = row.get('bonus_by_type') or {}
+            if old not in bt:
+                continue
+            if new in bt and new != old:
+                warn(f'{row.get("date")}: 彩金类型.ID {i} 更名 {old} → {new}，但当日已有「{new}」键，未自动合并')
+            else:
+                bt[new] = bt.pop(old)
+        uniq = (d.get('snapshot') or {}).get('uniq') or {}
+        if old in uniq and new not in uniq:
+            uniq[new] = uniq.pop(old)
+        elif old in uniq and new in uniq and new != old:
+            uniq.pop(old, None)
+    return changes
 
 def num(s):
     if s is None: return np.nan
@@ -166,10 +227,35 @@ def load_all(raw_dir):
         bt_tot = bt[bt['彩金类型.ID'].isin(TOTAL_LABELS)]; bt = bt[~bt['彩金类型.ID'].isin(TOTAL_LABELS)]
         bt = numify(bt, skip=('彩金类型.ID','彩金类型.名称','账变类型-彩金')); X['bt'] = bt; X['bt_tot'] = bt_tot
     # 14
-    bd = R.read('14_*.csv')
-    if bd is not None and need_cols('14', bd, ['日期','总赠送金额','佣金赠送金额','彩金赠送金额','彩金兑入金额']):
-        bd, bdt = split_total(bd); bd = numify(bd, skip=('日期',)).sort_values('日期').reset_index(drop=True); same_dates('14彩金日报', list(bd['日期']), DATES)
-        check_sum('14彩金日报', bd, bdt, ['总赠送金额','佣金赠送金额','充值金额']); X['bd'] = bd
+    fl14 = R.files('14_*.csv')
+    if not fl14:
+        err('缺少 14_*.csv（彩金日报）'); bd = None
+    else:
+        parts14, tot14 = [], []
+        for fp in fl14:
+            for enc in ('utf-8-sig', 'gbk', 'gb18030'):
+                try:
+                    x = pd.read_csv(fp, encoding=enc, dtype=str, keep_default_na=False)
+                    break
+                except UnicodeDecodeError:
+                    x = None
+            if x is None:
+                err(f'{fp}: 无法解码'); continue
+            if not need_cols(Path(fp).name, x, ['日期','总赠送金额','佣金赠送金额','彩金赠送金额','彩金兑入金额']):
+                continue
+            x, xt = split_total(x)
+            parts14.append(x)
+            if not xt.empty: tot14.append(xt)
+        if parts14:
+            bd = pd.concat(parts14, ignore_index=True)
+            if bd['日期'].duplicated().any():
+                dups = sorted(bd.loc[bd['日期'].duplicated(), '日期'].unique())
+                err(f'14 各分段日期重叠: {dups[:5]}（共 {len(dups)} 天）')
+            bd = numify(bd, skip=('日期',)).sort_values('日期').reset_index(drop=True)
+            same_dates('14彩金日报', list(bd['日期']), DATES)
+            bdt = pd.concat(tot14, ignore_index=True) if tot14 else pd.DataFrame()
+            check_sum('14彩金日报', bd, bdt, ['总赠送金额','佣金赠送金额','充值金额'])
+            X['bd'] = bd
     # 15/16
     parts = []; fl = R.files('1[56]_bonus_detail*.csv')
     if not fl: err('缺少 15_/16_bonus_detail*.csv（彩金明细）')
@@ -259,12 +345,20 @@ def build(X, dmap, snap_from, snap_to):
     for L in levels:
         s = v[v['VIP等级'] == L].set_index('日期').reindex(DATES)
         V[int(L)] = (arr(s['活跃人数'].fillna(0), 0), arr(s['投注金额'].fillna(0)), arr(s['充值金额'].fillna(0)))
-    # bonus types
-    active = bx.groupby('彩金类型.名称')['总赠送金额'].sum(); active = active[active > 0]
-    types = list(active.sort_values(ascending=False).index)
+    # bonus types — names are 彩金类型.名称 verbatim; same ID with multiple names uses the latest
+    latest, aliases = latest_type_names(bx)
+    for i, ns in aliases:
+        warn(f'彩金类型.ID {i} 在本窗口出现多个名称 {ns}，已采用最新后台名称「{latest[i]}」')
+    bx2 = bx.copy()
+    bx2['_id'] = bx2['彩金类型.ID'].astype(str).str.strip()
+    bx2['_name'] = bx2['_id'].map(latest).fillna(bx2['彩金类型.名称'].astype(str).str.strip())
+    if '账变类型-彩金' in bx2.columns:
+        bx2 = bx2[bx2['账变类型-彩金'].isin(KEEP_BONUS_CATS)]
+    active = bx2.groupby('_name')['总赠送金额'].sum()
+    types = list(active[active.abs() > 0].sort_values(key=lambda s: s.abs(), ascending=False).index)
     BAMT, BN = {}, {}
     for t in types:
-        s = bx[bx['彩金类型.名称'] == t].set_index('日期').reindex(DATES)
+        s = bx2[bx2['_name'] == t].set_index('日期').reindex(DATES)
         BAMT[t] = arr(s['总赠送金额'].fillna(0)); BN[t] = arr(s['总赠送人数(赠送+佣金)'].fillna(0), 0)
     # snapshot (period-level): 去重人数 from 13, cohort table from 06-12 over [snap_from, snap_to]
     snapshot = None
@@ -328,7 +422,7 @@ def main():
     # ---- upsert
     if add_day.DATA.exists(): d = add_day.load()
     else:
-        d = {'meta': {'title': 'Betroia 运营与活动数据面板', 'currency': 'MXN', 'timezone': '墨西哥时间'}, 'game_cats': [], 'bonus_types': [],
+        d = {'meta': {'title': '运营活动看板', 'currency': 'MXN', 'timezone': '墨西哥时间', 'fx_usd_mxn': 17.42, 'opened_on': '2026-06-26'}, 'game_cats': [], 'bonus_types': [],
              'bonus_cat_order': list(CAT_ORDER), 'snapshot': {}, 'days': []}
     if d['days'] and not ('--allow-gap' in a):
         last = datetime.date.fromisoformat(d['days'][-1]['date'])
@@ -340,10 +434,20 @@ def main():
             known_g.append(c)
             if d['days']: warn(f'新增游戏分类: {c}（旧日期补 0）')
     d['game_cats'] = known_g
+    id_to_name, aliases = latest_type_names(X['bx'])
+    for i, ns in aliases:
+        warn(f'彩金类型.ID {i} 出现多个名称 {ns}，已采用最新后台名称「{id_to_name[i]}」')
+    for i, old, new in apply_backend_type_names(d, id_to_name):
+        warn(f'彩金类型.ID {i} 后台名称已更新：{old} → {new}（已按最新后台名称改写目录和每日数据）')
+    name_to_id = {n: i for i, n in id_to_name.items()}
     names = {t['name'] for t in d['bonus_types']}
     for t in types:
         if t not in names:
-            cat = OVERRIDE.get(t, categorize(t)); d['bonus_types'].append({'name': t, 'cat': cat}); names.add(t)
+            cat = OVERRIDE.get(t, categorize(t))
+            rec = {'name': t, 'cat': cat}
+            if t in name_to_id:
+                rec['id'] = str(name_to_id[t])
+            d['bonus_types'].append(rec); names.add(t)
             if d['days']: warn(f'新增彩金类型: {t} → 分类「{cat}」{"（兜底分类，请人工确认）" if cat == "人工/其他" else ""}')
     for r in d['days']:                                    # 旧日期补齐新游戏分类
         for c in known_g:

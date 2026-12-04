@@ -72,12 +72,18 @@ def check(d):
         dt = datetime.date.fromisoformat(r['date'])
         if prev and (dt - prev).days != 1: warns.append(f"gap before {r['date']}")
         prev = dt
-        miss = [k for k in REQUIRED if r.get(k) is None]
+        # Days with game+vip are full daily exports; earlier history days only have 01/14/15 fields.
+        full = bool(r.get('game')) and bool(r.get('vip'))
+        need = REQUIRED if full else [k for k in REQUIRED if k != 'fdBet']
+        miss = [k for k in need if r.get(k) is None]
         if miss: errs.append(f"{r['date']}: missing {miss}")
-        for c in d['game_cats']:
-            if not r.get('game', {}).get(c): errs.append(f"{r['date']}: missing game {c}")
-        for l in VIP_LEVELS:
-            if not r.get('vip', {}).get(l): errs.append(f"{r['date']}: missing vip {l}")
+        if full:
+            for c in d['game_cats']:
+                if not r.get('game', {}).get(c): errs.append(f"{r['date']}: missing game {c}")
+            for l in VIP_LEVELS:
+                if not r.get('vip', {}).get(l): errs.append(f"{r['date']}: missing vip {l}")
+        elif r.get('game') or r.get('vip'):
+            errs.append(f"{r['date']}: partial game/vip (need both or neither)")
         bt = r.get('bonus_by_type', {})
         names = {t['name'] for t in d['bonus_types']}
         for t in bt:

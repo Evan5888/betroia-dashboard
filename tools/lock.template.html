@@ -8,7 +8,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
 <meta name="robots" content="noindex,nofollow">
-<title>Betroia 数据面板</title>
+<title>运营活动看板</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap">
@@ -40,7 +40,7 @@ body{font-family:'Noto Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHe
 <div id="lock">
   <form class="box" id="lockForm" autocomplete="off">
     <img src="assets/logo.png" alt="Betroia">
-    <h1>运营与活动数据面板</h1>
+    <h1>运营活动看板</h1>
     <p class="sub">内部数据 · 请输入访问密码</p>
     <input type="password" id="pw" placeholder="访问密码" autocomplete="current-password" autofocus aria-label="访问密码">
     <div class="row"><label><input type="checkbox" id="remember"> 在此设备上记住</label><span id="busy"></span></div>
@@ -73,7 +73,7 @@ async function decryptRaw(raw){
 window.__boot=async function(p){
   try{await echartsReady}catch(e){}
   var lc=$('lockcss');if(lc)lc.remove();var l=$('lock');if(l)l.remove();
-  document.title=(p.meta&&p.meta.title)||'Betroia 数据面板';
+  document.title='运营活动看板';
   var st=document.createElement('style');st.textContent=p.css;document.head.appendChild(st);
   document.body.insertAdjacentHTML('beforeend',p.shell);
   window.__DATA=p.data;
