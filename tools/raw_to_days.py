@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import add_day
+import classify_bonus
 
 TOTAL_LABELS = {'总计', '合计', '小计'}
 CAT_ORDER = ['首充/新人','亏损返现','投注返水/返利','VIP权益','签到','转盘/扭蛋','道具奖励','代理佣金','锦标赛/Jackpot','KYC/APP下载','人工/其他']
@@ -467,6 +468,12 @@ def main():
                          'cohort_rows': [{'name': r[0], 'vals': r[1:], 'computed': r[0] in ('注册会员','首充会员','充值会员')} for r in snap['cohort_rows']]}
     else:
         warn(f"--no-snapshot: 区间级数据（去重人数 / 分群留存对比）保持 {d['snapshot'].get('from')}..{d['snapshot'].get('to')} 不变")
+    try:
+        results, sp = classify_bonus.apply(d)
+        n_u = sum(1 for r in results if r['uncertain'])
+        warns.append(f'活动生命周期已按活动站/发放记录分类（{sp or "无 data.js"}），{n_u} 个待确认')
+    except Exception as ex:
+        warn(f'活动生命周期分类失败，保留已有 life 字段：{ex}')
     e2, w2 = add_day.check(d); errors.extend(e2); warns.extend(w2)
     for w in warns: print('WARN', w)
     if errors:

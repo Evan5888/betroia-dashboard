@@ -268,6 +268,13 @@ def main():
     meta['opened_on'] = OPENED
     # do not bump data_through / updated_at here except via save()
 
+    try:
+        import classify_bonus
+        results, sp = classify_bonus.apply(data)
+        n_u = sum(1 for r in results if r['uncertain'])
+        pr(f'活动生命周期已分类（{sp or "无 data.js"}），{n_u} 个待确认')
+    except Exception as ex:
+        pr(f'WARN 活动生命周期分类失败：{ex}')
     errs, warns = add_day.check(data)
     for w in warns:
         pr('WARN', w)
