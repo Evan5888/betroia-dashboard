@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
@@ -56,6 +57,18 @@ body{font-family:'Noto Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHe
 (function(){
 'use strict';
 var LS='bd_key_v1';
+var BUILD='__BUILD__';
+// GitHub Pages lets browsers cache index.html for 10 minutes. Ask for version.json without cache; if a newer
+// build exists, reload once with ?v=<build> (a new URL, so neither the browser nor the CDN serves the old copy).
+async function fresh(){
+  try{
+    var ctl=new AbortController(),t=setTimeout(function(){ctl.abort()},3000);
+    var r=await fetch('version.json?t='+Date.now(),{cache:'no-store',signal:ctl.signal});clearTimeout(t);
+    var j=await r.json();
+    if(j&&j.v&&j.v!==BUILD){var u=new URL(location.href);if(u.searchParams.get('v')!==j.v){u.searchParams.set('v',j.v);location.replace(u.toString());return true}}
+  }catch(e){}
+  return false;
+}
 var enc=JSON.parse(document.getElementById('enc').textContent);
 var $=function(i){return document.getElementById(i)};
 var b64=function(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
@@ -103,6 +116,7 @@ $('lockForm').addEventListener('submit',async function(ev){
   }catch(e){fail('解密失败：'+(e&&e.message||e));$('go').disabled=false;$('busy').textContent=''}
 });
 (async function(){
+  if(await fresh())return;
   if(window.crypto&&crypto.subtle&&window.DecompressionStream&&await tryRemembered())return;
   $('pw').focus();
 })();

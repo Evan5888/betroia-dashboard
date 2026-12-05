@@ -75,7 +75,8 @@ def main():
         print('inputs unchanged, index.html kept')
         return
     enc = encrypt(payload, pw)
-    html = tpl.replace('/*ENC*/', json.dumps(enc, separators=(',', ':')))
+    build_id = hashlib.sha256(enc['ct'].encode()).hexdigest()[:12]
+    html = tpl.replace('/*ENC*/', json.dumps(enc, separators=(',', ':'))).replace('__BUILD__', build_id)
     # sanity: nothing from the plaintext may leak into the public file
     data = json.loads((PRIV / 'data' / 'data.json').read_text('utf-8'))
     d0 = data['days'][0]
@@ -84,6 +85,7 @@ def main():
     # round-trip self-test
     assert decrypt(enc, pw)['data']['days'][0]['date'] == d0['date']
     (ROOT / 'index.html').write_text(html, 'utf-8')
+    (ROOT / 'version.json').write_text(json.dumps({'v': build_id}) + '\n', 'utf-8')   # read by the page to detect a newer build
     sf.write_text(stamp)
     print('index.html written, %d bytes, ciphertext %d bytes' % (len(html), len(enc['ct'])))
 
