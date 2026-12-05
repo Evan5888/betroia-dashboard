@@ -91,7 +91,7 @@ CSV 输入用点号列名：`depAmt`、`ret.register.l2`、`fdRe.1`…`fdRe.7`�
 - 首充ARPPU = fdAmt / fd；首充赠送充值比 = fdBonus / depAmt
 - 老用户充值金额 = depAmt − fdAmt；老用户ARPPU = (depAmt − fdAmt) / oldN；老用户赠送充值比 = (bonus − fdBonus) / (depAmt − fdAmt)
 - 首充盈亏率：单日 = fdGGRr；合计 = Σ(fdGGRr/100 × fdBet) / Σ fdBet。老用户盈亏率：合计 = Σ(ggr − fdGGRr/100×fdBet) / Σ(bet − fdBet)
-- 首充当日/7日复充率 = fdRe[0] / fdRe[6]（合计按 fd 加权）；首充次日复充率 = ret.firstdeposit.d2 / fd
+- 首充当日/3日/7日复充率 = fdRe[0] / fdRe[2] / fdRe[6]（合计按 fd 加权）；首充次日复充率 = ret.firstdeposit.d2 / fd。首充次日/3日/7日留存·充值与复充率是同一指标（差异 ≤0.01%，仅四舍五入），已从明细和核心指标中去掉，ret.firstdeposit.d* 仍保留（次日复充率与分群留存对比要用）
 - 留存 = 对应队列的 lX 或 dX / 队列人数（合计只统计已成熟的天）
 - 游戏分类盈亏率 = game.ggr / game.bet；VIP / 分类占比 = 部分 / 区间合计
 - 赠送人次 = Σ bonus_by_type.n；分类赠送 = 该分类下各类型 amt 之和；次均赠送 = bonus / 赠送人次；赠送构成四类（充值类活动赠送 / 非充值类活动赠送 / 道具奖励 / 佣金赠送）按 bonus_types[].bucket 汇总，非充值类 = 总赠送 − 其余三类（新类型默认归非充值类）；赠送人数 = bonus_users 中与所选区间完全一致的窗口值（跨活动去重，其他区间显示「—」），人均赠送 = bonus / 赠送人数
