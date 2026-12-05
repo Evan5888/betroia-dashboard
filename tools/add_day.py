@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / 'private' / 'data' / 'data.json'
 
 REQUIRED = ['reg','act','dep','fd','depAmt','wd','wdN','bet','betN','ggr','bonus','fdAmt','oldN','oldAct','fdBonus','fdBet','comm','fdGGRr','oldGGRr','fdCost']
-OPTIONAL = ['okRate','ltv7','ltv14','ltv30','bonusCredit','redeem']            # shown only when present (ltv7/14 shown in 首充成本与LTV chart)
+OPTIONAL = ['okRate','ltv7','ltv14','ltv30','bonusCredit','redeem']            # ltv 在图表中按有无显示；bonusCredit/redeem 为历史残留，页面不再展示（无彩金钱包）
 RET_KEYS = ['l2','d2','l3','d3','l7','d7','l30','d30']
 VIP_LEVELS = [str(i) for i in range(1, 13)]
 

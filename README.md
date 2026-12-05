@@ -71,7 +71,6 @@ bash tools/publish.sh "data 2026-12-02"
 | ret.depositors | `{l2..d30}` 充值会员队列（队列人数 = dep） | 回填 | 留存报表 |
 | ltv7 / ltv14 / ltv30 | 首充 LTV，未成熟为 null | 回填 | 首充成本报表 |
 | okRate | 支付成功率（%，目前页面不展示，保留） | 可选 | 支付报表 |
-| bonusCredit / redeem | 当日彩金赠送金额 / 彩金兑入金额（活动面板 KPI，目前恒为 0） | 可选 | 彩金日报 |
 | game.<分类>.{bet,ggr} | 6 个游戏分类每日投注/输赢（分类名必须与 `game_cats` 一致） | ✔ | 游戏报表 |
 | vip.<1..12>.{act,bet,dep} | VIP1–12 每日活跃人数/投注/充值 | ✔ | VIP报表 |
 | bonus_by_type.<彩金类型>.{amt,n} | 各彩金类型当日赠送金额 / 人次（当天没发放可省略，视为 0） | ✔ | 活动赠送报表 |

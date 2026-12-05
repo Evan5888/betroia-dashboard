@@ -240,8 +240,7 @@ def main():
         'oldN': cell(p['老用户充值人数'], 0), 'oldAct': cell(p['老用户活跃人数'], 0),
         'fdGGRr': cell(p['首充盈亏率'] * 100), 'oldGGRr': cell(p['老用户盈亏率'] * 100),
         'fdCost': cell(p['首充成本']),
-        'comm': cell(bdi['佣金赠送金额']), 'bonusCredit': cell(bdi['彩金赠送金额']),
-        'redeem': cell(bdi['彩金兑入金额']),
+        'comm': cell(bdi['佣金赠送金额']),
     }
 
     by = {r['date']: r for r in data['days']}

@@ -326,7 +326,7 @@ def build(X, dmap, snap_from, snap_to):
          'ltv14': [x if mature(d, 14) else None for d, x in zip(DATES, arr(moi['首充LTV14日']))],
          'ltv30': [x if mature(d, 30) else None for d, x in zip(DATES, arr(moi['首充LTV30日']))],
          'fdRe': [fdmat(k) for k in range(1, 8)], 'oldAct': arr(p['老用户活跃人数'],0), 'fdBet': arr(p['首充金额'].values * fdi['首充投充比'].values, 0),
-         'comm': arr(bdi['佣金赠送金额']), 'bonusCredit': arr(bdi['彩金赠送金额']), 'redeem': arr(bdi['彩金兑入金额'])}
+         'comm': arr(bdi['佣金赠送金额'])}  # 报表中的「彩金赠送金额」「彩金兑入金额」不写入：无彩金钱包，奖励直接进本金钱包
     fd2 = [None if not mature(d, 2) else x for d, x in zip(DATES, arr(fdi['首充2日复充人数'], 0))]
     # retention
     RETD = {}
@@ -370,7 +370,7 @@ def build(X, dmap, snap_from, snap_to):
     rows = []
     for i, d in enumerate(DATES):
         row = {'date': d}
-        for k in ['reg','act','dep','fd','depAmt','wd','wdN','bet','betN','ggr','bonus','fdAmt','oldN','oldAct','fdBonus','fdBet','comm','fdGGRr','oldGGRr','okRate','fdCost','ltv7','ltv14','ltv30','bonusCredit','redeem']:
+        for k in ['reg','act','dep','fd','depAmt','wd','wdN','bet','betN','ggr','bonus','fdAmt','oldN','oldAct','fdBonus','fdBet','comm','fdGGRr','oldGGRr','okRate','fdCost','ltv7','ltv14','ltv30']:
             row[k] = P[k][i]
         row['fdRe'] = [fdre[i] for fdre in P['fdRe']]
         row['ret'] = {}
