@@ -281,25 +281,29 @@ def load_all(raw_dir):
     return X
 
 def load_recipients(raw_dir, DATES):
-    """18_bonus_recipients.json: cross-activity de-duplicated 赠送人数 per window (config backend 奖励发放记录).
-    Must contain the latest day and the latest-30-day window; extra windows (previous day / previous 30 days) feed the deltas."""
+    """18_bonus_recipients.json (optional): cross-activity de-duplicated 赠送人数 per window (config backend 奖励发放记录).
+    Missing or invalid -> warn and return None; the update goes on and 赠送人数/人均赠送 show 「—」 for that day.
+    Needs the latest day and the latest-30-day window; extra windows (previous day / previous 30 days) feed the deltas."""
+    skip = '赠送人数未更新：配置后台未登录或查询失败'
     fp = Path(raw_dir) / '18_bonus_recipients.json'
     if not fp.exists():
-        err('缺 18_bonus_recipients.json（赠送人数：配置后台 奖励发放记录，见 EXPORT_RUNBOOK 第 18 项）'); return None
+        warn(f'{skip}（缺 18_bonus_recipients.json，其余数据照常更新）'); return None
     try:
         wins = json.loads(fp.read_text('utf-8'))['windows']
     except Exception as ex:
-        err(f'18_bonus_recipients.json 无法解析：{ex}'); return None
+        warn(f'{skip}（18_bonus_recipients.json 无法解析：{ex}）'); return None
     last = DATES[-1]; d30 = (datetime.date.fromisoformat(last) - datetime.timedelta(days=29)).isoformat()
-    out = {}
+    out, bad = {}, []
     for w in wins:
         f, t, u = w.get('from'), w.get('to'), w.get('users')
         if not (f and t and f <= t <= last) or not isinstance(u, int) or u <= 0:
-            err(f'18 赠送人数窗口不合法：{w}'); continue
-        if w.get('grants') is not None and u > w['grants']: err(f'18 赠送人数 {u} 大于发放笔数 {w["grants"]}（{f}..{t}）')
+            bad.append(f'窗口不合法 {w}'); continue
+        if w.get('grants') is not None and u > w['grants']: bad.append(f'赠送人数 {u} 大于发放笔数 {w["grants"]}（{f}..{t}）'); continue
         out[f'{f}..{t}'] = u
     for need in (f'{last}..{last}', f'{d30}..{last}'):
-        if need not in out: err(f'18 缺少窗口 {need}（最新一天和最近 30 天必须有）')
+        if need not in out: bad.append(f'缺少窗口 {need}（最新一天和最近 30 天必须有）')
+    if bad:
+        warn(f'{skip}（18_bonus_recipients.json 校验未通过：{"；".join(bad)}）'); return None
     return out
 
 def build_snapshot(X, bx, DATES, RETD, types, snap_from, snap_to):

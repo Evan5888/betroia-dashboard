@@ -2,7 +2,7 @@
 # Daily job: <raw_dir with the exported CSVs> -> validate -> upsert data -> encrypt -> push.
 #   bash tools/daily_update.sh /workspace/dash-raw/2026-12-02 [--no-snapshot]
 #   DRY_RUN=1 bash tools/daily_update.sh <dir>        # validate only, change nothing
-#   18_bonus_recipients.json (赠送人数, 配置后台 奖励发放记录) is required every day; see private/EXPORT_RUNBOOK.md
+#   18_bonus_recipients.json (赠送人数, 配置后台 奖励发放记录) is OPTIONAL: if missing/invalid the update still runs and 赠送人数/人均赠送 show —; see private/EXPORT_RUNBOOK.md
 #   ALLOW_BONUS_MISMATCH=1 (or --allow-bonus-mismatch): allow only a tiny 01 vs 14/16 lag on the latest day
 # Needs env: DASHBOARD_PASSWORD, GH_TOKEN. Exits non-zero (and publishes nothing) if a CSV is missing or any check fails.
 set -euo pipefail
@@ -17,7 +17,7 @@ NOSNAP=0; for a in "${EXTRA[@]:-}"; do [ "$a" = "--no-snapshot" ] && NOSNAP=1; d
 # 1) every required export must be present (clear message, nothing is touched)
 PATTERNS=("01_platform_report_MXN.csv" "02_recharge_report_MXN.csv" "03_daily_first_deposit_MXN.csv" "04_vip_report_MXN.csv" "05_daily_market_overview_MXN.csv"
   "06_retention_dapan_register.csv" "07_retention_dapan_firstdeposit.csv" "08_retention_dapan_depositors.csv"
-  "14_bonus_report_daily_MXN*.csv" "18_bonus_recipients.json" "1[56]_bonus_detail_by_type_daily_MXN*.csv" "17_daily_game_category_MXN.csv")
+  "14_bonus_report_daily_MXN*.csv" "1[56]_bonus_detail_by_type_daily_MXN*.csv" "17_daily_game_category_MXN.csv")
 if [ "$NOSNAP" = 0 ]; then
   PATTERNS+=("09_retention_dapan_tier1_firstdeposit.csv" "10_retention_dapan_non_tier1_firstdeposit.csv" "11_retention_dapan_login.csv" "12_retention_dapan_bet.csv" "13_bonus_report_total_by_type_MXN.csv")
 fi
