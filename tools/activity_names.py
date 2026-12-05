@@ -10,6 +10,8 @@ Display and ordering use:
 If several config activities share one ledger ID, display stays the ledger name
 and name_ambiguous=True (still source=config, ordered at the first matching activity).
 Several ledgers that belong to one activity share the same display name; the UI merges them.
+
+赠送构成：annotate() 还给每个类型写 bucket（充值类活动赠送 / 非充值类活动赠送 / 道具奖励 / 佣金赠送），规则见 BUCKET_BY_ID，新类型默认非充值类。
 """
 from __future__ import annotations
 
@@ -17,6 +19,20 @@ from collections import defaultdict
 
 # classify_bonus.load_site has the same path list
 import classify_bonus
+
+
+# 赠送构成四类（Evan 2026-12-05 确认）。按彩金类型.ID 归类；未列出的新类型一律默认「非充值类活动赠送」。
+B_DEP, B_NON, B_ITEM, B_COMM = '充值类活动赠送', '非充值类活动赠送', '道具奖励', '佣金赠送'
+BUCKET_BY_ID = {
+    '12': B_DEP,    # 新首充活动
+    '54': B_DEP,    # 存款优惠道具奖励
+    '90': B_DEP,    # 连续充值奖励
+    '83': B_ITEM,   # 游戏免费道具
+    '39': B_ITEM,   # 现金道具奖励
+    '113': B_COMM,  # 团队代理
+    '114': B_COMM,  # 双向邀请佣金
+    '112': B_COMM,  # 代理宝箱
+}
 
 
 def site_by_ledger(site):
@@ -69,6 +85,7 @@ def annotate(d, site=None, site_path=None):
             ledger_seq += 1
             t.pop('name_ambiguous', None)
             flag = 'ledger-only'
+        t['bucket'] = BUCKET_BY_ID.get(lid, B_NON)
         results.append({
             'id': lid, 'ledger': ledger_name, 'display': t['display'],
             'source': t['source'], 'cfg_order': t['cfg_order'],

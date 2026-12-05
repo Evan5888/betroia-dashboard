@@ -63,7 +63,7 @@ bash tools/publish.sh "data 2026-12-02"
 | oldN | 老用户充值人数 | ✔ | 老用户报表 |
 | oldAct | 老用户活跃人数 | ✔ | 老用户报表 |
 | oldGGRr | 老用户盈亏率（%，后台给出，截断 2 位） | ✔ | 老用户报表 |
-| comm | 佣金赠送（代理佣金，不等于任何彩金类型之和） | ✔ | 代理报表 |
+| comm | 数据后台口径的佣金赠送（含幸运翻卡；页面不再用它，佣金赠送改按 bucket 汇总） | ✔ | 代理报表 |
 | fdCost | 首充成本 | ✔ | 渠道/首充成本报表 |
 | fdRe | 首充 1–7 日复充率（%）数组 `[d1..d7]`，未成熟为 null | 回填 | 首充复充报表 |
 | ret.register | `{n,l2,d2,l3,d3,l7,d7,l30,d30}` 注册会员队列：n=队列人数，lX/dX=第X日登录/充值留存人数 | 回填 | 留存报表 |
@@ -79,7 +79,7 @@ bash tools/publish.sh "data 2026-12-02"
 CSV 输入用点号列名：`depAmt`、`ret.register.l2`、`fdRe.1`…`fdRe.7`、`game.老虎机-Slots Games.bet`、`vip.3.dep`、`bonus_by_type.竞标赛奖励.amt`。
 
 ### 区间级数据 `snapshot`（不是按天的）
-`{from,to,uniq_total,uniq:{彩金类型:去重人数},cohort_rows:[{name,vals[8],computed}]}`，对应"去重赠送人数/人均赠送"（只在所选区间 = snapshot 区间时显示）和"分群留存对比"表。
+`{from,to,uniq_total,uniq:{彩金类型:去重人数},cohort_rows:[{name,vals[8],computed}]}`，其中 uniq 对应「各活动汇总」里每个活动的去重人数 / 人均赠送（只在所选区间 = snapshot 区间时显示），cohort_rows 对应「分群留存对比」表；uniq_total 不再展示（它只是各活动人数相加，没有跨活动去重）。
 其中注册/首充/充值会员 3 行由页面按每日队列数据**加权计算**（`computed:true`），一级首充 / 非一级首充 / 登录会员 / 投注会员 4 行是后台直接给出的区间值。
 需要刷新时：`python3 tools/add_day.py --snapshot snap.json`。
 
@@ -94,9 +94,13 @@ CSV 输入用点号列名：`depAmt`、`ret.register.l2`、`fdRe.1`…`fdRe.7`�
 - 首充当日/7日复充率 = fdRe[0] / fdRe[6]（合计按 fd 加权）；首充次日复充率 = ret.firstdeposit.d2 / fd
 - 留存 = 对应队列的 lX 或 dX / 队列人数（合计只统计已成熟的天）
 - 游戏分类盈亏率 = game.ggr / game.bet；VIP / 分类占比 = 部分 / 区间合计
-- 赠送人次 = Σ bonus_by_type.n；分类赠送 = 该分类下各类型 amt 之和；本金赠送 = bonus − comm；次均赠送 = bonus / 赠送人次
+- 赠送人次 = Σ bonus_by_type.n；分类赠送 = 该分类下各类型 amt 之和；次均赠送 = bonus / 赠送人次；赠送构成四类（充值类活动赠送 / 非充值类活动赠送 / 道具奖励 / 佣金赠送）按 bonus_types[].bucket 汇总，非充值类 = 总赠送 − 其余三类（新类型默认归非充值类）；赠送人数 = bonus_users 中与所选区间完全一致的窗口值（跨活动去重，其他区间显示「—」），人均赠送 = bonus / 赠送人数
 - 周期对比：上一等长周期（不足时用后半段对前半段）。金额类显示涨跌 %，**比率类显示两个比率直接相减的差，单位 %**（不写 pp）。
 
 ## 与原面板的差异
 - 周汇总只显示与所选区间有重叠的周（原版始终显示 5 周）；"30日"= 最近 30 天（数据超过 30 天后与"全部"不同，可用自定义）。
 - 新增：顶部品牌栏与"数据更新至"、分组 KPI、分段导航、移动端布局、🔒 锁定按钮。其余数字与图表数据与原面板逐项一致。
+
+
+## 赠送人数（bonus_users）
+`bonus_users: {"YYYY-MM-DD..YYYY-MM-DD": 人数}`，来自配置后台「奖励发放记录」（只读，按本看板的彩金类型 ID 过滤、跨活动去重）。每天日更写入最新一天、前一天、最近 30 天和再前 30 天四个窗口；单日值累积保留，多日窗口保留最近 45 天内结束的。页面只在所选区间与某个窗口完全一致时显示，否则「—」。bonus_types[].bucket 由 tools/activity_names.py 的 BUCKET_BY_ID 写入。

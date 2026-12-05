@@ -280,6 +280,28 @@ def load_all(raw_dir):
         X['g'] = g
     return X
 
+def load_recipients(raw_dir, DATES):
+    """18_bonus_recipients.json: cross-activity de-duplicated 赠送人数 per window (config backend 奖励发放记录).
+    Must contain the latest day and the latest-30-day window; extra windows (previous day / previous 30 days) feed the deltas."""
+    fp = Path(raw_dir) / '18_bonus_recipients.json'
+    if not fp.exists():
+        err('缺 18_bonus_recipients.json（赠送人数：配置后台 奖励发放记录，见 EXPORT_RUNBOOK 第 18 项）'); return None
+    try:
+        wins = json.loads(fp.read_text('utf-8'))['windows']
+    except Exception as ex:
+        err(f'18_bonus_recipients.json 无法解析：{ex}'); return None
+    last = DATES[-1]; d30 = (datetime.date.fromisoformat(last) - datetime.timedelta(days=29)).isoformat()
+    out = {}
+    for w in wins:
+        f, t, u = w.get('from'), w.get('to'), w.get('users')
+        if not (f and t and f <= t <= last) or not isinstance(u, int) or u <= 0:
+            err(f'18 赠送人数窗口不合法：{w}'); continue
+        if w.get('grants') is not None and u > w['grants']: err(f'18 赠送人数 {u} 大于发放笔数 {w["grants"]}（{f}..{t}）')
+        out[f'{f}..{t}'] = u
+    for need in (f'{last}..{last}', f'{d30}..{last}'):
+        if need not in out: err(f'18 缺少窗口 {need}（最新一天和最近 30 天必须有）')
+    return out
+
 def build_snapshot(X, bx, DATES, RETD, types, snap_from, snap_to):
     SD = [d for d in DATES if snap_from <= d <= snap_to]
     uq = X['bt'].set_index('彩金类型.名称')['总赠送人数(赠送+佣金)']
@@ -399,6 +421,7 @@ def main():
         for e in errors: print('ERROR', e)
         sys.exit('raw_to_days: 输入不完整/不合法，未写入任何数据')
     DATES = X['DATES']
+    RECIP = load_recipients(raw_dir, DATES) if '--no-recipients' not in a else None
     man = {}
     mf = Path(raw_dir) / 'manifest.json'
     if mf.exists(): man = json.loads(mf.read_text('utf-8'))
@@ -469,6 +492,10 @@ def main():
                          'cohort_rows': [{'name': r[0], 'vals': r[1:], 'computed': r[0] in ('注册会员','首充会员','充值会员')} for r in snap['cohort_rows']]}
     else:
         warn(f"--no-snapshot: 区间级数据（去重人数 / 分群留存对比）保持 {d['snapshot'].get('from')}..{d['snapshot'].get('to')} 不变")
+    if RECIP:
+        bu = d.setdefault('bonus_users', {}); bu.update(RECIP)
+        cut = (datetime.date.fromisoformat(DATES[-1]) - datetime.timedelta(days=45)).isoformat()
+        for k in [k for k in bu if k.split('..')[0] != k.split('..')[1] and k.split('..')[1] < cut]: bu.pop(k)   # 单日值全部保留；多日窗口只留最近 45 天内结束的
     try:
         results, sp = classify_bonus.apply(d)
         n_u = sum(1 for r in results if r['uncertain'])
