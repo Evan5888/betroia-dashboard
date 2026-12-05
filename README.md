@@ -104,3 +104,7 @@ CSV 输入用点号列名：`depAmt`、`ret.register.l2`、`fdRe.1`…`fdRe.7`�
 
 ## 赠送人数（bonus_users）
 `bonus_users: {"YYYY-MM-DD..YYYY-MM-DD": 人数}`，来自配置后台「奖励发放记录」（只读，按本看板的彩金类型 ID 过滤、跨活动去重）。每天日更（18_bonus_recipients.json 可选，缺失或校验失败只告警，不阻断更新，当天赠送人数显示「—」）写入最新一天、前一天、最近 14 天、再前 14 天、最近 30 天和再前 30 天六个窗口；单日值累积保留，多日窗口保留最近 45 天内结束的。页面只在所选区间与某个窗口完全一致时显示，否则「—」。bonus_types[].bucket 由 tools/activity_names.py 的 BUCKET_BY_ID 写入。
+
+
+## 新充用户（ndN / ndAmt / nd1Amt / nd1N）
+后台口径：新充 = 当日注册且当日首充（首充的子集）；新充付费率 = 新充人数 ÷ 注册人数（与平台报表一致）。ndN 新充人数、ndAmt 新充金额、nd1Amt 一级新充金额取自 01 平台报表，nd1N 一级新充人数取自 05 大盘日报；一级新充人数占比 = 一级新充人数 ÷ 新充人数。列缺失只告警，当天显示「—」。历史回填：`python3 tools/backfill_newdep.py <raw_dir> ...`（06-26 起有 01 历史；一级新充人数只有 05 覆盖的 11-01 起）。

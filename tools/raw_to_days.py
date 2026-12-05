@@ -356,6 +356,14 @@ def build(X, dmap, snap_from, snap_to):
          'ltv30': [x if mature(d, 30) else None for d, x in zip(DATES, arr(moi['首充LTV30日']))],
          'fdRe': [fdmat(k) for k in range(1, 8)], 'oldAct': arr(p['老用户活跃人数'],0), 'fdBet': arr(p['首充金额'].values * fdi['首充投充比'].values, 0),
          'comm': arr(bdi['佣金赠送金额'])}  # 报表中的「彩金赠送金额」「彩金兑入金额」不写入：无彩金钱包，奖励直接进本金钱包
+    # 新充用户（后台口径：当日注册且当日首充；首充的子集）。列缺失只告警，页面显示「—」
+    for k, col, src, nd in (('ndN', '新充人数', p, 0), ('ndAmt', '新充金额', p, 2), ('nd1Amt', '一级新充金额', p, 2), ('nd1N', '一级新充人数', moi, 0)):
+        if col in src.columns: P[k] = arr(src[col], nd)
+        else: P[k] = [None] * len(DATES); warn(f'新充用户：报表缺少「{col}」列，这几天显示「—」')
+    if '新充付费率' in p.columns:
+        for i, d in enumerate(DATES):
+            b, n, r_ = p.loc[i, '新充付费率'], P['ndN'][i], P['reg'][i]
+            if n is not None and r_ and not pd.isna(b) and abs(n / r_ * 100 - float(b) * 100) > 0.02: warn(f'[新充付费率] {d}: 后台 {float(b)*100:.2f}% vs 新充人数÷注册人数 {n / r_ * 100:.2f}%')
     fd2 = [None if not mature(d, 2) else x for d, x in zip(DATES, arr(fdi['首充2日复充人数'], 0))]
     # retention
     RETD = {}
@@ -399,7 +407,7 @@ def build(X, dmap, snap_from, snap_to):
     rows = []
     for i, d in enumerate(DATES):
         row = {'date': d}
-        for k in ['reg','act','dep','fd','depAmt','wd','wdN','bet','betN','ggr','bonus','fdAmt','oldN','oldAct','fdBonus','fdBet','comm','fdGGRr','oldGGRr','okRate','fdCost','ltv7','ltv14','ltv30']:
+        for k in ['reg','act','dep','fd','depAmt','wd','wdN','bet','betN','ggr','bonus','fdAmt','oldN','oldAct','fdBonus','fdBet','comm','fdGGRr','oldGGRr','okRate','fdCost','ltv7','ltv14','ltv30','ndN','ndAmt','nd1Amt','nd1N']:
             row[k] = P[k][i]
         row['fdRe'] = [fdre[i] for fdre in P['fdRe']]
         row['ret'] = {}
