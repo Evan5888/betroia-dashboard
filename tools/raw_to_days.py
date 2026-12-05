@@ -283,7 +283,7 @@ def load_all(raw_dir):
 def load_recipients(raw_dir, DATES):
     """18_bonus_recipients.json (optional): cross-activity de-duplicated 赠送人数 per window (config backend 奖励发放记录).
     Missing or invalid -> warn and return None; the update goes on and 赠送人数/人均赠送 show 「—」 for that day.
-    Needs the latest day and the latest-30-day window; extra windows (previous day / previous 30 days) feed the deltas."""
+    Needs the latest day and the latest-30-day window; optional: latest 14 days, previous 14 days, previous day, previous 30 days (missing -> warn, shows 「—」)."""
     skip = '赠送人数未更新：配置后台未登录或查询失败'
     fp = Path(raw_dir) / '18_bonus_recipients.json'
     if not fp.exists():
@@ -304,6 +304,9 @@ def load_recipients(raw_dir, DATES):
         if need not in out: bad.append(f'缺少窗口 {need}（最新一天和最近 30 天必须有）')
     if bad:
         warn(f'{skip}（18_bonus_recipients.json 校验未通过：{"；".join(bad)}）'); return None
+    L = datetime.date.fromisoformat(last); day = lambda k: (L - datetime.timedelta(days=k)).isoformat()
+    for k, lab in ((f'{day(13)}..{last}', '最近 14 天'), (f'{day(27)}..{day(14)}', '再前 14 天'), (f'{day(1)}..{day(1)}', '前一天'), (f'{day(59)}..{day(30)}', '再前 30 天')):
+        if k not in out: warn(f'赠送人数未更新（{lab} {k}）：配置后台未登录或查询失败，该区间显示「—」')
     return out
 
 def build_snapshot(X, bx, DATES, RETD, types, snap_from, snap_to):

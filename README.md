@@ -103,4 +103,4 @@ CSV 输入用点号列名：`depAmt`、`ret.register.l2`、`fdRe.1`…`fdRe.7`�
 
 
 ## 赠送人数（bonus_users）
-`bonus_users: {"YYYY-MM-DD..YYYY-MM-DD": 人数}`，来自配置后台「奖励发放记录」（只读，按本看板的彩金类型 ID 过滤、跨活动去重）。每天日更（18_bonus_recipients.json 可选，缺失或校验失败只告警，不阻断更新，当天赠送人数显示「—」）写入最新一天、前一天、最近 30 天和再前 30 天四个窗口；单日值累积保留，多日窗口保留最近 45 天内结束的。页面只在所选区间与某个窗口完全一致时显示，否则「—」。bonus_types[].bucket 由 tools/activity_names.py 的 BUCKET_BY_ID 写入。
+`bonus_users: {"YYYY-MM-DD..YYYY-MM-DD": 人数}`，来自配置后台「奖励发放记录」（只读，按本看板的彩金类型 ID 过滤、跨活动去重）。每天日更（18_bonus_recipients.json 可选，缺失或校验失败只告警，不阻断更新，当天赠送人数显示「—」）写入最新一天、前一天、最近 14 天、再前 14 天、最近 30 天和再前 30 天六个窗口；单日值累积保留，多日窗口保留最近 45 天内结束的。页面只在所选区间与某个窗口完全一致时显示，否则「—」。bonus_types[].bucket 由 tools/activity_names.py 的 BUCKET_BY_ID 写入。
