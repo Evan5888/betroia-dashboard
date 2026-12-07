@@ -3,6 +3,7 @@
 #   bash tools/daily_update.sh /workspace/dash-raw/2026-12-02 [--no-snapshot]
 #   DRY_RUN=1 bash tools/daily_update.sh <dir>        # validate only, change nothing
 #   18_bonus_recipients.json (赠送人数, 配置后台 奖励发放记录) is OPTIONAL: if missing/invalid the update still runs and 赠送人数/人均赠送 show —; see private/EXPORT_RUNBOOK.md
+#   19_game_vendor_daily_MXN.csv (厂商分类) is OPTIONAL: if missing or it doesn't reconcile with 17, 厂商分类 keeps its old days and everything else updates; see private/EXPORT_RUNBOOK.md
 #   ALLOW_BONUS_MISMATCH=1 (or --allow-bonus-mismatch): allow only a tiny 01 vs 14/16 lag on the latest day
 # Needs env: DASHBOARD_PASSWORD, GH_TOKEN. Exits non-zero (and publishes nothing) if a CSV is missing or any check fails.
 set -euo pipefail

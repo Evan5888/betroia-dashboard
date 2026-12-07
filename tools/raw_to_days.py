@@ -10,6 +10,8 @@ Expected files in <raw_dir> (see private/EXPORT_RUNBOOK.md):
   04_vip_report_MXN.csv                  14_bonus_report_daily_MXN.csv
   05_daily_market_overview_MXN.csv       15_/16_bonus_detail_by_type_daily_MXN*.csv  (one or more parts)
   17_daily_game_category_MXN.csv         manifest.json (optional): window_from/window_to/snapshot_from/snapshot_to/currency
+  19_game_vendor_daily_MXN*.csv (optional): 游戏报表-详情（日期 × 游戏厂商 × 游戏）→ 每日各厂商 投注金额/公司输赢（厂商分类）。
+     Missing or not reconciling with 17 -> warning only; 厂商分类 keeps its old days and everything else updates as usual.
 
 The window = the dates in 01 (any length). Every date-based report must cover exactly those dates.
 Rows for the window are upserted (existing dates are refreshed, so retention / 复充 / LTV that matured since the
@@ -280,6 +282,46 @@ def load_all(raw_dir):
         X['g'] = g
     return X
 
+def load_vendor(raw_dir, DATES, X):
+    """19_game_vendor_daily_MXN*.csv (optional): per date x vendor x game. Aggregated to per date x vendor {bet, ggr}.
+    Checks: required columns, 总计 row = sum of rows, exactly the window dates, and per-date 投注金额/公司输赢 = file 17 (±2 MXN).
+    Any problem -> warning, returns None (厂商分类 not updated for this window; nothing else is affected).
+    投注人数 is per game and is NOT aggregated (it can't be summed to vendor level)."""
+    skip = '厂商分类本次不更新'
+    fs = sorted(glob.glob(os.path.join(raw_dir, '19_*.csv')))
+    if not fs: warn(f'{skip}（缺 19_game_vendor_daily_MXN.csv，其余数据照常更新）'); return None
+    if len(fs) > 1: warn(f'{skip}（19_*.csv 有 {len(fs)} 个，只能有 1 个）'); return None
+    try: v = pd.read_csv(fs[0], encoding='utf-8-sig', dtype=str, keep_default_na=False)
+    except Exception as ex: warn(f'{skip}（19 无法读取：{ex}）'); return None
+    miss = [c for c in ['日期','游戏厂商标签.名称','投注金额','公司输赢'] if c not in v.columns]
+    if miss: warn(f'{skip}（19 缺少列 {miss}）'); return None
+    v, vt = split_total(v)
+    v = v[~v['游戏厂商标签.名称'].astype(str).str.contains('小计|合计|总计')].copy()
+    for c in ['投注金额','公司输赢']: v[c] = v[c].map(num)
+    bad = []
+    if not vt.empty:
+        for c in ['投注金额','公司输赢']:
+            tv = num(vt.iloc[0][c]); sv = v[c].sum()
+            if not pd.isna(tv) and abs(sv - tv) > max(2, abs(tv) * 1e-6): bad.append(f'{c} 明细合计 {sv:,.2f} ≠ 总计行 {tv:,.2f}')
+    ds = set(v['日期'])
+    if ds != set(DATES): bad.append(f'日期与窗口不一致（缺 {len(set(DATES) - ds)} 天，多 {len(ds - set(DATES))} 天）')
+    g = X.get('g')
+    if g is None: bad.append('没有 17 游戏分类可对账')
+    else:
+        a = v.groupby('日期')[['投注金额','公司输赢']].sum(); b = g.groupby('日期')[['投注金额','公司输赢']].sum()
+        for c in ['投注金额','公司输赢']:
+            dd = (a[c].reindex(DATES) - b[c].reindex(DATES)).abs()
+            off = [d for d, x in dd.items() if not (x <= 2)]
+            if off: bad.append(f'{c} 与 17 游戏分类不一致 {len(off)} 天（如 {off[0]}）')
+    if bad: warn(f'{skip}（19 校验未通过：{"；".join(bad)}）'); return None
+    agg = v.groupby(['日期','游戏厂商标签.名称'])[['投注金额','公司输赢']].sum()
+    out = {}
+    for (d, n), r in agg.iterrows():
+        if r['投注金额'] == 0 and r['公司输赢'] == 0: continue
+        out.setdefault(d, {})[str(n).strip()] = {'bet': compact(float(r['投注金额'])), 'ggr': compact(float(r['公司输赢']))}
+    print(f'19 厂商：{len(DATES)} 天，{agg.index.get_level_values(1).nunique()} 个厂商，逐日投注金额/公司输赢与 17 一致（±2 MXN）')
+    return out
+
 def load_recipients(raw_dir, DATES):
     """18_bonus_recipients.json (optional): cross-activity de-duplicated 赠送人数 per window (config backend 奖励发放记录).
     Missing or invalid -> warn and return None; the update goes on and 赠送人数/人均赠送 show 「—」 for that day.
@@ -437,6 +479,7 @@ def main():
         sys.exit('raw_to_days: 输入不完整/不合法，未写入任何数据')
     DATES = X['DATES']
     RECIP = load_recipients(raw_dir, DATES) if '--no-recipients' not in a else None
+    VEND = load_vendor(raw_dir, DATES, X)
     man = {}
     mf = Path(raw_dir) / 'manifest.json'
     if mf.exists(): man = json.loads(mf.read_text('utf-8'))
@@ -501,6 +544,7 @@ def main():
         if cur is None:
             cur = {'date': row['date']}; d['days'].append(cur); by_date[row['date']] = cur
         add_day.merge(cur, row)
+        if VEND is not None: cur['vendor'] = VEND.get(row['date'], {})   # 整天替换（不与旧值合并）
     if snap is not None:
         d['snapshot'] = {'from': snap['from'], 'to': snap['to'], 'uniq_total': snap['uniq_total'],
                          'uniq': {t['name']: snap['uniq_by'].get(t['name'], 0) for t in d['bonus_types']},
