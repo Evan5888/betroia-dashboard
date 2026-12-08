@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Classify each bonus_types entry as long / limited / ended / manual (人工调整: 后台赠送, 扣除余额 by ID).
+"""Classify each bonus_types entry as long / limited / manual / ended(下线) (人工调整: 后台赠送, 扣除余额 by ID).
 
 Source of truth, in order:
   1. Betroia活动汇总 (data.js) status + start/end, matched by 彩金类型.ID (ledger)
@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 LIFE_LONG, LIFE_LIMITED, LIFE_ENDED, LIFE_MANUAL = 'long', 'limited', 'ended', 'manual'
-LABEL = {LIFE_LONG: '长期', LIFE_LIMITED: '限时', LIFE_ENDED: '已过期', LIFE_MANUAL: '人工'}
+LABEL = {LIFE_LONG: '长期', LIFE_LIMITED: '限时', LIFE_ENDED: '下线', LIFE_MANUAL: '人工'}
 # 人工调整（不是活动）：按 彩金类型.ID 固定归类，优先于下面的自动判定（Evan 2026-12-08）
 MANUAL_IDS = {'8': '后台赠送', '1000': '扣除余额'}
 MANUAL_NAMES = set(MANUAL_IDS.values())
@@ -161,7 +161,7 @@ def classify_types(d, site, site_path):
             uncertain = True
             if last_d and first_d and (last_d - first_d).days <= SILENCE_DAYS and (through - last_d).days > SILENCE_DAYS:
                 life = LIFE_ENDED
-                src = f'活动站无对应账变ID；发放仅 {first}～{last}，之后超过 {SILENCE_DAYS} 天无发放，按已过期'
+                src = f'活动站无对应账变ID；发放仅 {first}～{last}，之后超过 {SILENCE_DAYS} 天无发放，按下线'
             elif last_d and (through - last_d).days <= SILENCE_DAYS:
                 life = LIFE_LONG
                 src = f'活动站无对应账变ID；明细持续发放至 {last}，按长期'
