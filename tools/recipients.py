@@ -14,7 +14,7 @@ DATA = ROOT / 'private' / 'data' / 'data.json'
 D = datetime.date.fromisoformat
 def need(day):
     L = D(day); f = lambda a, b: f'{(L - datetime.timedelta(days=a)).isoformat()}..{(L - datetime.timedelta(days=b)).isoformat()}'
-    return {f(0, 0): '当天', f(6, 0): '最近7天', f(13, 0): '最近14天', f(27, 14): '再前14天', f(29, 0): '最近30天', f(59, 30): '再前30天'}
+    return {f(0, 0): '当天', f(6, 0): '最近7天', f(13, 7): '再前7天', f(13, 0): '最近14天', f(27, 14): '再前14天', f(29, 0): '最近30天', f(59, 30): '再前30天'}
 def load(): return json.loads(DATA.read_text('utf-8'))
 def missing(d, days=2):
     dates = [x['date'] for x in d['days']][-days:]; bu = d.get('bonus_users', {}); out = []

@@ -347,7 +347,7 @@ def load_recipients(raw_dir, DATES):
     if bad:
         warn(f'{skip}（18_bonus_recipients.json 校验未通过：{"；".join(bad)}）'); return None
     L = datetime.date.fromisoformat(last); day = lambda k: (L - datetime.timedelta(days=k)).isoformat()
-    for k, lab in ((f'{day(6)}..{last}', '最近 7 天'), (f'{day(13)}..{last}', '最近 14 天'), (f'{day(27)}..{day(14)}', '再前 14 天'), (f'{day(1)}..{day(1)}', '前一天'), (f'{day(59)}..{day(30)}', '再前 30 天')):
+    for k, lab in ((f'{day(6)}..{last}', '最近 7 天'), (f'{day(13)}..{day(7)}', '再前 7 天'), (f'{day(13)}..{last}', '最近 14 天'), (f'{day(27)}..{day(14)}', '再前 14 天'), (f'{day(1)}..{day(1)}', '前一天'), (f'{day(59)}..{day(30)}', '再前 30 天')):
         if k not in out: warn(f'赠送人数未更新（{lab} {k}）：配置后台未登录或查询失败，该区间显示「—」')
     return out
 
