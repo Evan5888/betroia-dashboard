@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Classify each bonus_types entry as long / limited / ended / manual (人工操作: 后台赠送, 扣除余额 by ID).
+"""Classify each bonus_types entry as long / limited / ended / manual (人工调整: 后台赠送, 扣除余额 by ID).
 
 Source of truth, in order:
   1. Betroia活动汇总 (data.js) status + start/end, matched by 彩金类型.ID (ledger)
@@ -26,7 +26,7 @@ from pathlib import Path
 
 LIFE_LONG, LIFE_LIMITED, LIFE_ENDED, LIFE_MANUAL = 'long', 'limited', 'ended', 'manual'
 LABEL = {LIFE_LONG: '长期', LIFE_LIMITED: '限时', LIFE_ENDED: '已过期', LIFE_MANUAL: '人工'}
-# 人工操作（不是活动）：按 彩金类型.ID 固定归类，优先于下面的自动判定（Evan 2026-12-08）
+# 人工调整（不是活动）：按 彩金类型.ID 固定归类，优先于下面的自动判定（Evan 2026-12-08）
 MANUAL_IDS = {'8': '后台赠送', '1000': '扣除余额'}
 MANUAL_NAMES = set(MANUAL_IDS.values())
 SILENCE_DAYS = 14  # no payout for this long after a short campaign → ended
@@ -126,7 +126,7 @@ def classify_types(d, site, site_path):
 
         if tid in MANUAL_IDS or name in MANUAL_NAMES:
             life = LIFE_MANUAL
-            src = f'人工操作（彩金类型.ID {tid}，后台人工加减，不属于活动）'
+            src = f'人工调整（彩金类型.ID {tid}，后台人工加减调整，不属于活动）'
         elif acts:
             running_lim = [a for a in acts if a.get('status') == 'limited' and still_running(a, through)]
             longs = [a for a in acts if a.get('status') == 'long' and still_running(a, through)]
