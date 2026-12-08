@@ -41,3 +41,5 @@ ls -1t private/data/backup/data.*.json 2>/dev/null | tail -n +15 | xargs -r rm -
 python3 tools/raw_to_days.py "$RAW" "${EXTRA[@]:-}" || { echo "ERROR: upsert failed — nothing published." >&2; exit 4; }
 LATEST=$(python3 -c "import json;print(json.load(open('private/data/data.json'))['meta']['data_through'])")
 bash tools/publish.sh "data $LATEST"
+# 4) 赠送人数 (18) must cover every window ending at the latest day; if not, 7日/14日/30日 show 「—」 -> say so loudly (backfill: see private/EXPORT_RUNBOOK.md §6)
+python3 tools/recipients.py check || echo "NEEDS_BACKFILL_18: 赠送人数 windows missing for $LATEST — run the 配置后台 query + 'python3 tools/recipients.py merge' + 'bash tools/publish.sh \"data $LATEST 赠送人数\"'"
