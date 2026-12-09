@@ -3,3 +3,4 @@ private/
 *.plain.*
 node_modules/
 __pycache__/
+tools/item_sources.py

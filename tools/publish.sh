@@ -11,7 +11,12 @@ python3 tools/add_day.py --check
 python3 tools/build.py
 
 # --- leak guard: no plaintext business data / password / token / backend URL may be committed ---
-git add -A
+# Stage ONLY what the published site needs (build.py writes index.html + version.json).
+# Never `git add -A`: unrelated work in progress must not be committed. For a code commit, list extra
+# tracked paths in PUBLISH_EXTRA (space-separated), e.g. PUBLISH_EXTRA="tools/raw_to_days.py".
+PUBLISH_FILES=(index.html version.json)
+read -r -a EXTRA_FILES <<< "${PUBLISH_EXTRA:-}"
+git add -- "${PUBLISH_FILES[@]}" "${EXTRA_FILES[@]}"
 bash tools/leak_check.sh || { git reset -q; exit 1; }
 
 if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
