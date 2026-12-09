@@ -194,7 +194,14 @@ def load_all(raw_dir):
     # 04
     v = R.read('04_*.csv')
     if v is not None and need_cols('04', v, ['日期','VIP等级','活跃人数','投注金额','充值金额']):
-        v, vt = split_total(v); v = numify(v, skip=('日期',)); v['VIP等级'] = v['VIP等级'].astype(int); same_dates('04VIP报表', list(v['日期'].unique()), DATES)
+        v, vt = split_total(v)
+        # VIP等级 非整数（如后台偶发的「-」未定级行）不计入分级数据，只提示，不改原始文件
+        lv = v['VIP等级'].astype(str).str.strip(); okl = lv.str.fullmatch(r'\d+')
+        if (~okl).any():
+            bv = v[~okl]; bd = sorted(bv['日期'].astype(str).unique())
+            warn(f"04 VIP报表有 {int((~okl).sum())} 行 VIP等级 非整数（{', '.join(sorted(set(lv[~okl])))}），已跳过不计入分级：日期 {', '.join(bd)}；投注金额 {np.nansum([num(x) for x in bv['投注金额']]):,.2f}，充值金额 {np.nansum([num(x) for x in bv['充值金额']]):,.2f}")
+            v = v[okl].copy()
+        v = numify(v, skip=('日期',)); v['VIP等级'] = v['VIP等级'].astype(int); same_dates('04VIP报表', list(v['日期'].unique()), DATES)
         vs = v.groupby('日期')[['充值金额','投注金额']].sum().reindex(DATES)
         for c in ['充值金额','投注金额']:
             dd = vs[c].values - p[c].values; bad = [(DATES[i], round(float(dd[i]), 3)) for i in range(len(DATES)) if abs(dd[i]) > 1]
