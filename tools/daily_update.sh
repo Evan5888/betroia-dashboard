@@ -40,6 +40,11 @@ cp private/data/data.json "private/data/backup/data.$(date -u +%Y%m%dT%H%M%SZ).j
 ls -1t private/data/backup/data.*.json 2>/dev/null | tail -n +15 | xargs -r rm -f
 python3 tools/raw_to_days.py "$RAW" "${EXTRA[@]:-}" || { echo "ERROR: upsert failed — nothing published." >&2; exit 4; }
 LATEST=$(python3 -c "import json;print(json.load(open('private/data/data.json'))['meta']['data_through'])")
+# 3b) 道具来源拆分（Evan 2026-12-10）：D 的导出必须已经 ingest（bash private/daily_item_split.sh D），这里 build + 对账（三个分类逐日各活动之和 == 分类总额）。
+#     不通过 / 没做 = 不发布（data.json 已更新但看板不动），把缺口告诉 Evan。ITEM_SPLIT=skip 只在 Evan 明确同意时使用。
+if [ "${ITEM_SPLIT:-on}" != "skip" ] && [ -f private/daily_item_split.sh ]; then
+  bash private/daily_item_split.sh --build "$LATEST" || { echo "ERROR: 道具来源拆分未通过/未完成 — 看板没有发布。见 private/EXPORT_RUNBOOK.md 6.3。" >&2; exit 5; }
+fi
 bash tools/publish.sh "data $LATEST"
 # 4) 赠送人数 (18) must cover every window ending at the latest day; if not, 7日/14日/30日 show 「—」 -> say so loudly (backfill: see private/EXPORT_RUNBOOK.md §6)
 python3 tools/recipients.py check || echo "NEEDS_BACKFILL_18: 赠送人数 windows missing for $LATEST — run the 配置后台 query + 'python3 tools/recipients.py merge' + 'bash tools/publish.sh \"data $LATEST 赠送人数\"'"
