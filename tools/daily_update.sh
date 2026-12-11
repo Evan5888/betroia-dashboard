@@ -2,7 +2,7 @@
 # Daily job: <raw_dir with the exported CSVs> -> validate -> upsert data -> encrypt -> push.
 #   bash tools/daily_update.sh /workspace/dash-raw/2026-12-02 [--no-snapshot]
 #   DRY_RUN=1 bash tools/daily_update.sh <dir>        # validate only, change nothing
-#   18_bonus_recipients.json (赠送人数, 配置后台 奖励发放记录) is OPTIONAL: if missing/invalid the update still runs and 赠送人数/人均赠送 show —; see private/EXPORT_RUNBOOK.md
+#   18_bonus_recipients.json (去重赠送人数窗口) is no longer used by the board (2026-12-11); it is ignored if present
 #   19_game_vendor_daily_MXN.csv (厂商分类) is OPTIONAL: if missing or it doesn't reconcile with 17, 厂商分类 keeps its old days and everything else updates; see private/EXPORT_RUNBOOK.md
 #   ALLOW_BONUS_MISMATCH=1 (or --allow-bonus-mismatch): allow only a tiny 01 vs 14/16 lag on the latest day
 # Needs env: DASHBOARD_PASSWORD, GH_TOKEN. Exits non-zero (and publishes nothing) if a CSV is missing or any check fails.
@@ -46,5 +46,4 @@ if [ "${ITEM_SPLIT:-on}" != "skip" ] && [ -f private/daily_item_split.sh ]; then
   bash private/daily_item_split.sh --build "$LATEST" || { echo "ERROR: 道具来源拆分未通过/未完成 — 看板没有发布。见 private/EXPORT_RUNBOOK.md 6.3。" >&2; exit 5; }
 fi
 bash tools/publish.sh "data $LATEST"
-# 4) 赠送人数 (18) must cover every window ending at the latest day; if not, 7日/14日/30日 show 「—」 -> say so loudly (backfill: see private/EXPORT_RUNBOOK.md §6)
-python3 tools/recipients.py check || echo "NEEDS_BACKFILL_18: 赠送人数 windows missing for $LATEST — run the 配置后台 query + 'python3 tools/recipients.py merge' + 'bash tools/publish.sh \"data $LATEST 赠送人数\"'"
+# 4) (removed 2026-12-11) the de-duplicated 赠送人数 windows (18 / tools/recipients.py) are no longer shown on the board, so they are not checked here
