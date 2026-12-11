@@ -45,5 +45,7 @@ LATEST=$(python3 -c "import json;print(json.load(open('private/data/data.json'))
 if [ "${ITEM_SPLIT:-on}" != "skip" ] && [ -f private/daily_item_split.sh ]; then
   bash private/daily_item_split.sh --build "$LATEST" || { echo "ERROR: 道具来源拆分未通过/未完成 — 看板没有发布。见 private/EXPORT_RUNBOOK.md 6.3。" >&2; exit 5; }
 fi
+# 3c) 每日活动参与人数（Evan 2026-12-11）：把 private/data/participation.json 并入 data.json；缺文件/没有 ingest.py 只 WARN，不阻断发布。查询和入库见 private/EXPORT_RUNBOOK.md 第 8 节
+[ -f private/participation/ingest.py ] && { python3 private/participation/ingest.py --merge || echo "WARN 每日活动参与人数未并入"; }
 bash tools/publish.sh "data $LATEST"
 # 4) (removed 2026-12-11) the de-duplicated 赠送人数 windows (18 / tools/recipients.py) are no longer shown on the board, so they are not checked here
