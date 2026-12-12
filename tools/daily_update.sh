@@ -5,6 +5,7 @@
 #   18_bonus_recipients.json (去重赠送人数窗口) is no longer used by the board (2026-12-11); it is ignored if present
 #   19_game_vendor_daily_MXN.csv (厂商分类) is OPTIONAL: if missing or it doesn't reconcile with 17, 厂商分类 keeps its old days and everything else updates; see private/EXPORT_RUNBOOK.md
 #   ALLOW_BONUS_MISMATCH=1 (or --allow-bonus-mismatch): allow only a tiny 01 vs 14/16 lag on the latest day
+#   ALLOW_RECHARGE_MISMATCH=1 (or --allow-recharge-mismatch): a 01 vs 02 充值/提现 mismatch on the latest day only becomes WARN RECHARGE_MISMATCH_D (older days still fail; item split checks unaffected)
 # Needs env: DASHBOARD_PASSWORD, GH_TOKEN. Exits non-zero (and publishes nothing) if a CSV is missing or any check fails.
 set -euo pipefail
 cd "$(dirname "$0")/.."

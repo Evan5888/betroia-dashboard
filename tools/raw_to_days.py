@@ -21,6 +21,9 @@ Nothing is written unless every check passes.
 --allow-bonus-mismatch (or env ALLOW_BONUS_MISMATCH=1) is off by default; when set, only a tiny
 platform-report (01) vs 14/16 总赠送金额 lag on the latest day is downgraded to a warning
 (14 vs 16 must still agree; earlier days and diffs above 50 MXN or 0.01% still fail).
+--allow-recharge-mismatch (or env ALLOW_RECHARGE_MISMATCH=1) is off by default; when set, a 01 vs 02
+充值/提现/充值人数 mismatch on the latest day only is downgraded to WARN RECHARGE_MISMATCH_D with the exact gaps
+(any earlier day still fails; the page keeps using 01).
 """
 import sys, os, re, json, glob, datetime
 from pathlib import Path
@@ -36,6 +39,7 @@ RET_KEYS = ['register','firstdeposit','depositors','tier1_firstdeposit','non_tie
 RS_LABEL = [('register','注册会员'),('firstdeposit','首充会员'),('tier1_firstdeposit','一级首充会员'),('non_tier1_firstdeposit','非一级首充会员'),('depositors','充值会员'),('login','登录会员'),('bet','投注会员')]
 errors, warns = [], []
 NO_SNAP = False      # --no-snapshot: skip 09..13, keep the existing period snapshot untouched
+ALLOW_RECHARGE_MISMATCH = False  # --allow-recharge-mismatch / ALLOW_RECHARGE_MISMATCH=1: latest-day 01 vs 02 充值/提现 mismatch -> warning only
 ALLOW_BONUS_MISMATCH = False  # --allow-bonus-mismatch / ALLOW_BONUS_MISMATCH=1: latest-day tiny 01 vs 14/16 lag only
 def err(m): errors.append(m)
 def warn(m): warns.append(m)
@@ -183,9 +187,16 @@ def load_all(raw_dir):
     if r is not None and need_cols('02', r, ['日期','充值成功金额','提现成功金额','充值成功人数','充值成功率']):
         r, rt = split_total(r); r = numify(r, skip=('日期',)).sort_values('日期'); same_dates('02充值报表', list(r['日期']), DATES)
         m = p.merge(r, on='日期', suffixes=('', '_r'))
+        gap = {}
         for a, b in [('充值金额','充值成功金额'),('提现金额','提现成功金额'),('充值人数','充值成功人数')]:
-            dd = (m[a] - m[b]).abs()
-            if (dd > 1).any(): err(f'[01 vs 02] {a} vs {b} 不一致日期: {list(m.loc[dd>1,"日期"])}')
+            dd = (m[a] - m[b]).abs(); bad = list(m.loc[dd > 1, '日期'])
+            # Opt-in only (--allow-recharge-mismatch / ALLOW_RECHARGE_MISMATCH=1): a mismatch on the latest day only is a warning; older days still fail.
+            if ALLOW_RECHARGE_MISMATCH and bad == [LAST]:
+                gap[a] = float((m[a] - m[b])[m['日期'] == LAST].iloc[0])
+            elif bad: err(f'[01 vs 02] {a} vs {b} 不一致日期: {bad}')
+        if gap:
+            gap = {a: float((m[a] - m[b])[m['日期'] == LAST].iloc[0]) for a, b in [('充值金额','充值成功金额'),('提现金额','提现成功金额'),('充值人数','充值成功人数')]}
+            warn(f"RECHARGE_MISMATCH_D {LAST} 充值差 {gap.get('充值金额', 0):,.3f} 提现差 {gap.get('提现金额', 0):,.3f} 充值人数差 {gap.get('充值人数', 0):,.0f}（01 平台报表 − 02 充值报表；页面仍用 01，待复核）")
         X['r'] = r
     # 03
     fd = R.read('03_*.csv')
@@ -475,8 +486,9 @@ def build(X, dmap, snap_from, snap_to):
 def main():
     a = sys.argv[1:]
     if not a or a[0].startswith('-'): sys.exit(__doc__)
-    global NO_SNAP, ALLOW_BONUS_MISMATCH
+    global NO_SNAP, ALLOW_BONUS_MISMATCH, ALLOW_RECHARGE_MISMATCH
     raw_dir = a[0]; dry = '--dry-run' in a; NO_SNAP = '--no-snapshot' in a
+    ALLOW_RECHARGE_MISMATCH = '--allow-recharge-mismatch' in a or os.environ.get('ALLOW_RECHARGE_MISMATCH', '').lower() in ('1', 'true', 'yes')
     ALLOW_BONUS_MISMATCH = '--allow-bonus-mismatch' in a or os.environ.get('ALLOW_BONUS_MISMATCH', '').lower() in ('1', 'true', 'yes')
     if '--data' in a: add_day.DATA = Path(a[a.index('--data') + 1])
     if not os.path.isdir(raw_dir): sys.exit(f'ERROR: {raw_dir} 不是目录')
