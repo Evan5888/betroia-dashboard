@@ -22,6 +22,7 @@ import raw_to_days as R
 import add_day
 
 OPENED = '2026-06-26'
+LAUNCHED = '2026-08-14'   # 正式上线日（Evan 2026-12-14）；opened_on = 测试开始日
 KEEP_CATS = {'赠送类', '佣金类'}
 # Latest-day platform (01) vs 14/15 lag already accepted on 2026-12-03.
 LAG_CAP = 50.0  # MXN, same cap as --allow-bonus-mismatch
@@ -265,6 +266,7 @@ def main():
     data['days'].sort(key=lambda r: r['date'])
     meta = data.setdefault('meta', {})
     meta['opened_on'] = OPENED
+    meta['launched_on'] = LAUNCHED
     # do not bump data_through / updated_at here except via save()
 
     try:
