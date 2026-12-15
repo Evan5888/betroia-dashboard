@@ -29,6 +29,7 @@ LABEL = {LIFE_LONG: '长期', LIFE_LIMITED: '限时', LIFE_ENDED: '下线', LIFE
 # 人工调整（不是活动）：按 彩金类型.ID 固定归类，优先于下面的自动判定（Evan 2026-12-08）
 MANUAL_IDS = {'8': '后台赠送', '1000': '扣除余额'}
 MANUAL_NAMES = set(MANUAL_IDS.values())
+LIFE_OVERRIDE = {'竞标赛奖励': LIFE_LIMITED}   # Evan 2026-12-15：12-14 补发 12-10 TaDa 竞标赛名单并入「竞标赛奖励」，活动站状态是已下线会让该列默认隐藏，固定按限时显示
 SILENCE_DAYS = 14  # no payout for this long after a short campaign → ended
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -172,6 +173,8 @@ def classify_types(d, site, site_path):
             else:
                 life = LIFE_LONG
                 src = '活动站无对应账变ID且无发放记录，新类型默认长期'
+        if name in LIFE_OVERRIDE:
+            life = LIFE_OVERRIDE[name]; life_end = None; src += '；看板固定按 %s 显示（LIFE_OVERRIDE）' % LIFE_OVERRIDE[name]
         t['life'] = life
         if life_end:
             t['life_end'] = life_end
