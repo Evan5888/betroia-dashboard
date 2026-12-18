@@ -82,6 +82,16 @@ def build(merge=False, quiet=False):
         if dt not in ISRC: continue
         key = UNC + '@' + ITEM_CATS[c] if src == UNC else src
         b = bk(uid, dt); RA[(dt, key, b)] += a; RU[(dt, key, b)].add(uid)
+    # 爆炸现金券奖励（item_sources.BZ_NAME，Evan 2026-12-17）：整天归一个来源；会员 = 当天已使用的爆炸现金券，新/老金额 = 数数该账变按桶汇总
+    BZN = getattr(IS, 'BZ_NAME', None); bzid = next((str(t['id']) for t in d['bonus_types'] if t['name'] == BZN), None)
+    for dt, o in ISRC.items():
+        v = (o.get('amt') or {}).get(BZN) or {}
+        if not v or not bzid: continue
+        ks = [k for k in v if k != DIFF]; key = (UNC + '@' + BZN) if ks == [UNC] else (ks[0] if ks else None)
+        if not key: continue
+        for dd, uid, src in IS.BZ_USED:
+            if dd == dt: RU[(dt, key, bk(uid, dt))].add(uid)
+        for b in 'nox': RA[(dt, key, b)] += cash.get(dt, {}).get((bzid, b), (0, 0.0))[1]
     disp_ids = {u: [i for _, i in ks] for u, ks in U.items()}
     own_cats = {c for (_, c) in own}
     first = next((x for x in dates if (days[x].get('bonus') or 0) > 0), None)    # 看板开始有赠送数据的第一天（之前测试期看板为 0，不拆）

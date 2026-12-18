@@ -46,7 +46,7 @@ def warn(m): warns.append(m)
 
 def categorize(name):
     rules = [(r'首次充值|首充|连续充值','首充/新人'),(r'亏损返现','亏损返现'),(r'投注返佣|投注返利|返水','投注返水/返利'),
-             (r'VIP升级|VIP活动|月奖金|月工资|周亏损','VIP权益'),(r'签到|新手任务','签到'),(r'转盘|扭蛋','转盘/扭蛋'),(r'道具','道具奖励'),
+             (r'VIP升级|VIP活动|月奖金|月工资|周亏损','VIP权益'),(r'签到|新手任务','签到'),(r'转盘|扭蛋','转盘/扭蛋'),(r'道具|爆炸现金券','道具奖励'),
              (r'代理','代理佣金'),(r'竞标赛|锦标赛|Jackpot|厂商活动','锦标赛/Jackpot'),(r'APP下载|KYC','KYC/APP下载')]
     for pat, cat in rules:
         if re.search(pat, name, re.I): return cat
