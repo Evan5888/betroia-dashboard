@@ -51,5 +51,7 @@ fi
 # 3d) 新老用户（活动看板口径，Evan 2026-12-14）：数数查询结果须先 ingest（python3 tools/newold_build.py ingest RAW/newold_D.json），这里按逐笔道具归属 + 数数注册日计算并并入 data.json 的 newold。
 #     最新一天有无法解释的差额（数数金额与看板不同 / 人数差）时该天不写入（板块显示「—」）并 WARN；缺文件只 WARN。都不阻断发布。见 private/EXPORT_RUNBOOK.md 第 10 节
 [ -f tools/newold_build.py ] && [ -f private/newold/store.json ] && { python3 tools/newold_build.py build --merge --quiet || echo "WARN 新老用户最新一天未写入（见上面 NEWOLD_DIFF）"; }
+# 3e) 厂商活动奖励子活动拆分（2026-12-22 Evan 批准方案A）：从 private/vendor_activities/history.json + rules.json 并入 data.json['vendor_act_split']；不阻断发布
+[ -f private/vendor_activities/build.py ] && [ -f private/vendor_activities/history.json ] && { python3 private/vendor_activities/build.py merge || echo "WARN 厂商活动拆分未并入"; }
 bash tools/publish.sh "data $LATEST"
 # 4) (removed 2026-12-11) the de-duplicated 赠送人数 windows (18 / tools/recipients.py) are no longer shown on the board, so they are not checked here
