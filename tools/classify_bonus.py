@@ -29,6 +29,8 @@ LABEL = {LIFE_LONG: '长期', LIFE_LIMITED: '限时', LIFE_ENDED: '下线', LIFE
 # 人工调整（不是活动）：按 彩金类型.ID 固定归类，优先于下面的自动判定（Evan 2026-12-08）
 MANUAL_IDS = {'8': '后台赠送', '1000': '扣除余额'}
 MANUAL_NAMES = set(MANUAL_IDS.values())
+# 固定按限时归类（Evan 2026-12-22：「厂商活动改为限时」），优先于活动站自动判定
+FORCE_LIMITED_NAMES = {'厂商活动奖励'}
 SILENCE_DAYS = 14  # no payout for this long after a short campaign → ended
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -124,7 +126,10 @@ def classify_types(d, site, site_path):
         src = ''
         life, life_end = None, None
 
-        if tid in MANUAL_IDS or name in MANUAL_NAMES:
+        if name in FORCE_LIMITED_NAMES:
+            life = LIFE_LIMITED
+            src = '固定按限时（Evan 2026-12-22 指定厂商活动归限时）'
+        elif tid in MANUAL_IDS or name in MANUAL_NAMES:
             life = LIFE_MANUAL
             src = f'人工调整（彩金类型.ID {tid}，后台人工加减调整，不属于活动）'
         elif acts:
