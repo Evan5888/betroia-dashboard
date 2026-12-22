@@ -196,6 +196,10 @@ def apply(d):
     results = classify_types(d, site, path)
     import activity_names
     activity_names.annotate(d, site, path)
+    import site_ctx
+    ctx = site_ctx.build(site, d.get('bonus_types'))
+    if ctx:
+        d['site_ctx'] = ctx
     return results, path
 
 
