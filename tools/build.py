@@ -20,6 +20,12 @@ b64 = lambda b: base64.b64encode(b).decode()
 
 def load_payload():
     data = json.loads((PRIV / 'data' / 'data.json').read_text('utf-8'))
+    di_path = PRIV / 'data' / 'daily_insights.json'
+    if di_path.exists():
+        try:
+            data['daily_insights'] = json.loads(di_path.read_text('utf-8'))
+        except Exception:
+            pass
     return {
         'meta': data.get('meta', {}),
         'shell': (PRIV / 'app' / 'shell.html').read_text('utf-8'),
