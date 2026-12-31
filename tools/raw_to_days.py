@@ -524,8 +524,9 @@ def main():
     # ---- upsert
     if add_day.DATA.exists(): d = add_day.load()
     else:
-        d = {'meta': {'title': 'Betroia运营看板', 'currency': 'MXN', 'timezone': '墨西哥时间', 'fx_usd_mxn': 17.42, 'opened_on': '2026-06-26', 'launched_on': '2026-08-14'}, 'game_cats': [], 'bonus_types': [],
+        d = {'meta': {'title': 'Betroia运营看板', 'currency': 'MXN', 'timezone': '墨西哥时间', 'fx_usd_mxn': 17.42, 'fx_usd_mxn_schedule': [{'from': '2026-01-01', 'rate': 17.42}, {'from': '2027-01-01', 'rate': 20.4}], 'opened_on': '2026-06-26', 'launched_on': '2026-08-14'}, 'game_cats': [], 'bonus_types': [],
              'bonus_cat_order': list(CAT_ORDER), 'snapshot': {}, 'days': []}
+    d.setdefault('meta', {}).setdefault('fx_usd_mxn_schedule', [{'from': '2026-01-01', 'rate': 17.42}, {'from': '2027-01-01', 'rate': 20.4}])   # 汇率节点（Evan 2026-12-31）：2027-01-01 起 20.4，之前 17.42
     if d['days'] and not ('--allow-gap' in a):
         last = datetime.date.fromisoformat(d['days'][-1]['date'])
         if datetime.date.fromisoformat(DATES[0]) > last + datetime.timedelta(days=1):
