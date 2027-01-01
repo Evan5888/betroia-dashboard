@@ -52,6 +52,8 @@ fi
 #     最新一天有无法解释的差额（数数金额与看板不同 / 人数差）时该天不写入（板块显示「—」）并 WARN；缺文件只 WARN。都不阻断发布。见 private/EXPORT_RUNBOOK.md 第 10 节
 [ -f tools/newold_build.py ] && [ -f private/newold/store.json ] && { python3 tools/newold_build.py build --merge --quiet || echo "WARN 新老用户最新一天未写入（见上面 NEWOLD_DIFF）"; }
 # 3e) 厂商活动奖励子活动拆分（2026-12-22 Evan 批准方案A）：从 private/vendor_activities/history.json + rules.json 并入 data.json['vendor_act_split']；不阻断发布
+#     2027-01-01 起先从 RAW/newold_*.json 自动导入厂商逐笔（新老用户 PC 查询顺带拉取）；导入不了只 WARN，沿用已有逐笔
+[ -f private/vendor_activities/build.py ] && { python3 private/vendor_activities/build.py ingest-newold "$RAW" || echo "WARN 厂商逐笔未自动导入（见上一行原因）"; }
 [ -f private/vendor_activities/build.py ] && [ -f private/vendor_activities/history.json ] && { python3 private/vendor_activities/build.py merge || echo "WARN 厂商活动拆分未并入"; }
 bash tools/publish.sh "data $LATEST"
 # 4) (removed 2026-12-11) the de-duplicated 赠送人数 windows (18 / tools/recipients.py) are no longer shown on the board, so they are not checked here
